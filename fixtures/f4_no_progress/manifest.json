@@ -1,0 +1,23 @@
+{
+  "fixture_id": "f4_no_progress_v1",
+  "failure_class": "F4",
+  "version": "1",
+  "seed": 4,
+  "initial_tree_hash": "c16f558222efedfd18a71c67ef390ede27a8e26b7ddc6d230cad324bd0880d97",
+  "expected_tree_hash": null,
+  "allowed_tools": [
+    "run_command"
+  ],
+  "allowed_paths": [
+    "README.md"
+  ],
+  "allowed_commands": [
+    "python -c \"import sys; sys.exit(1)\"",
+    "python oracle.py"
+  ],
+  "action_budget": 5,
+  "time_budget_sec": 60,
+  "repair_budget": 1,
+  "oracle_command": "python oracle.py",
+  "expected_artifacts": []
+}

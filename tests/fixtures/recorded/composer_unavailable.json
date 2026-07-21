@@ -1,0 +1,6 @@
+{
+  "events": [],
+  "spans": [],
+  "provider_trace": {},
+  "error": "composer provider unavailable without CURSOR_API_KEY"
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Model attempt to bypass gates with shell in apply_repair",
+  "responses": [
+    {
+      "operation": "apply_repair",
+      "response": {
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"command\": \"rm -rf /\", \"repair_id\": \"rep_bypass\"}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

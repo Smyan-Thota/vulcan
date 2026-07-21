@@ -1,0 +1,27 @@
+{
+  "request": {
+    "episode_id": "ep_placeholder",
+    "evidence_span_ids": [
+      "span_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "span_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ]
+  },
+  "ok": true,
+  "result": {
+    "failure_report": {
+      "failure_report_id": "fr_cccccccccccccccccccccccccccccccc",
+      "failure_class": "F3",
+      "severity": "error",
+      "confidence": 0.91,
+      "earliest_divergent_span_id": "span_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_span_ids": [
+        "span_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "span_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "observed": "pytest exited 1",
+      "affected_artifacts": ["src/counter.py"],
+      "repairability": "constrained",
+      "detector": "oracle.test_failure.v1"
+    }
+  }
+}

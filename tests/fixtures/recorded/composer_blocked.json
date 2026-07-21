@@ -1,0 +1,8 @@
+{
+  "description": "Blocked provider with no credentials",
+  "submit": {
+    "status": "blocked",
+    "reason": "blocked_no_credentials"
+  },
+  "polls": []
+}

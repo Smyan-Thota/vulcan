@@ -1,0 +1,27 @@
+{
+  "fixture_id": "f3_test_failure_v1",
+  "failure_class": "F3",
+  "version": "1",
+  "seed": 3,
+  "initial_tree_hash": "f8c2a47f5a8914e2d82d7b8c51334dfe795d6c5c7e6be4ac5126a2a04c232a4f",
+  "expected_tree_hash": null,
+  "allowed_tools": [
+    "read_file",
+    "write_file"
+  ],
+  "allowed_paths": [
+    "src/counter.py",
+    "tests/test_counter.py"
+  ],
+  "allowed_commands": [
+    "PYTHONPATH=src python -m pytest -q tests/test_counter.py",
+    "python oracle.py"
+  ],
+  "action_budget": 20,
+  "time_budget_sec": 120,
+  "repair_budget": 2,
+  "oracle_command": "python oracle.py",
+  "expected_artifacts": [
+    "src/counter.py"
+  ]
+}

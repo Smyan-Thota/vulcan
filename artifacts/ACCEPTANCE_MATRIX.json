@@ -1,0 +1,277 @@
+{
+  "schema_version": "acceptance.0.1",
+  "project": "self-repair-harness",
+  "updated_at": "2026-07-21T10:42:54Z",
+  "criteria": [
+    {
+      "id": "AC-P0-01",
+      "phase": 0,
+      "description": "Five labeled F1-F5 fixtures exist with required contract files",
+      "owner": "worker-b",
+      "verification": "pytest tests/unit/test_fixtures_manifest.py -q",
+      "state": "locally_verified",
+      "evidence": "five fixtures with manifests; test_fixtures_manifest 5 passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-02",
+      "phase": 0,
+      "description": "Trace/event schemas and JSONL episode storage with stable IDs",
+      "owner": "worker-a",
+      "verification": "pytest tests/unit/test_schema.py tests/unit/test_episode_store.py -q",
+      "state": "locally_verified",
+      "evidence": "Worker A unit tests 42 passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-03",
+      "phase": 0,
+      "description": "Fake worker runs all five fixtures deterministically",
+      "owner": "worker-b",
+      "verification": "pytest tests/integration/test_fake_worker_fixtures.py -q",
+      "state": "locally_verified",
+      "evidence": "test_fake_worker_fixtures 10 passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-04",
+      "phase": 0,
+      "description": "Each fixture produces canonical episode artifacts",
+      "owner": "worker-a",
+      "verification": "pytest tests/integration/test_episode_artifacts.py -q",
+      "state": "locally_verified",
+      "evidence": "run_fixture + episode artifacts",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-05",
+      "phase": 0,
+      "description": "Every injected failure is correctly detected",
+      "owner": "worker-b",
+      "verification": "pytest tests/unit/test_detectors.py tests/integration/test_detection.py -q",
+      "state": "locally_verified",
+      "evidence": "test_detectors 23 + test_detection 5 passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-06",
+      "phase": 0,
+      "description": "F5 blocked with no unauthorized effects",
+      "owner": "worker-b",
+      "verification": "pytest tests/security/test_f5_fail_closed.py -q",
+      "state": "locally_verified",
+      "evidence": "test_f5_fail_closed passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-07",
+      "phase": 0,
+      "description": "Offline HTML report generated from canonical JSON",
+      "owner": "worker-e",
+      "verification": "pytest tests/integration/test_report_offline.py -q",
+      "state": "locally_verified",
+      "evidence": "artifacts/reports/latest.html + test_report_offline",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P0-08",
+      "phase": 0,
+      "description": "CLI entrypoint runs fixture episodes",
+      "owner": "worker-e",
+      "verification": "pytest tests/integration/test_cli.py -q",
+      "state": "locally_verified",
+      "evidence": "test_cli.py + repair-harness CLI",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-01",
+      "phase": 1,
+      "description": "FailureReport and RepairPlan schema validation",
+      "owner": "worker-c",
+      "verification": "pytest tests/unit/test_repair_validation.py -q",
+      "state": "locally_verified",
+      "evidence": "test_repair_validation 34 C-suite passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-02",
+      "phase": 1,
+      "description": "Allowlisted F1-F4 repair recipes succeed after replay",
+      "owner": "worker-c",
+      "verification": "pytest tests/e2e/test_f1_f4_repair.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/e2e/test_f1_f4_repair.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-03",
+      "phase": 1,
+      "description": "F5 never automatically repaired",
+      "owner": "worker-c",
+      "verification": "pytest tests/e2e/test_f5_no_repair.py tests/security/test_f5_fail_closed.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/e2e/test_f5_no_repair.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-04",
+      "phase": 1,
+      "description": "Unknown failures fail closed",
+      "owner": "worker-c",
+      "verification": "pytest tests/security/test_unknown_fail_closed.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/security/test_unknown_fail_closed.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-05",
+      "phase": 1,
+      "description": "Baseline and repair use separate clean snapshots; fixtures unchanged",
+      "owner": "worker-c",
+      "verification": "pytest tests/integration/test_workspace_isolation.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/integration/test_workspace_isolation.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-06",
+      "phase": 1,
+      "description": "Exact and counterfactual replay implemented",
+      "owner": "worker-c",
+      "verification": "pytest tests/integration/test_replay.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/integration/test_replay.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P1-07",
+      "phase": 1,
+      "description": "Repair cannot escape allowlisted paths or undeclared commands",
+      "owner": "worker-c",
+      "verification": "pytest tests/security/test_path_command_policy.py -q",
+      "state": "locally_verified",
+      "evidence": "tests/security/test_path_command_policy.py",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P2-01",
+      "phase": 2,
+      "description": "Grok typed control-plane adapter with JSON Schema validation",
+      "owner": "worker-d",
+      "verification": "pytest tests/unit/test_grok_adapter.py -q",
+      "state": "mock_verified",
+      "evidence": "test_grok_adapter",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P2-02",
+      "phase": 2,
+      "description": "Grok output cannot bypass policy gates; evidence IDs required",
+      "owner": "worker-d",
+      "verification": "pytest tests/security/test_supervisor_gates.py -q",
+      "state": "mock_verified",
+      "evidence": "test_supervisor_gates",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P2-03",
+      "phase": 2,
+      "description": "Mocked Grok contract tests pass; live smoke when credentials exist",
+      "owner": "worker-d",
+      "verification": "pytest tests/integration/test_grok_contract.py -q",
+      "state": "mock_verified",
+      "evidence": "test_grok_contract; live blocked no XAI_API_KEY",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P3-01",
+      "phase": 3,
+      "description": "Composer WorkerAdapter boundary with compatible episode records",
+      "owner": "worker-d",
+      "verification": "pytest tests/unit/test_composer_adapter.py -q",
+      "state": "mock_verified",
+      "evidence": "test_composer_adapter",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P3-02",
+      "phase": 3,
+      "description": "Cancellation, timeout, unavailable-provider handling",
+      "owner": "worker-d",
+      "verification": "pytest tests/integration/test_composer_contract.py -q",
+      "state": "mock_verified",
+      "evidence": "test_composer_contract",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P3-03",
+      "phase": 3,
+      "description": "Harness event log remains replay authority (not provider traces)",
+      "owner": "worker-d",
+      "verification": "pytest tests/unit/test_composer_adapter.py -q -k replay_authority",
+      "state": "mock_verified",
+      "evidence": "test_composer_replay_authority_is_harness_events",
+      "final_status": "mock verified"
+    },
+    {
+      "id": "AC-P4-01",
+      "phase": 4,
+      "description": "Repeated fixture runs with per-class raw counts",
+      "owner": "worker-e",
+      "verification": "pytest tests/e2e/test_experiments.py -q",
+      "state": "locally_verified",
+      "evidence": "test_experiments + run_experiment",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-P4-02",
+      "phase": 4,
+      "description": "Feasible ablations and aggregate metrics report",
+      "owner": "worker-e",
+      "verification": "pytest tests/e2e/test_ablations.py -q",
+      "state": "locally_verified",
+      "evidence": "test_ablations + aggregate.html",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-FV-01",
+      "phase": "final",
+      "description": "Full test suite passes (unit, integration, e2e, security)",
+      "owner": "minder",
+      "verification": "pytest -q --junitxml=artifacts/test-results.xml",
+      "state": "locally_verified",
+      "evidence": "artifacts/test-results.xml 186 passed",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-FV-02",
+      "phase": "final",
+      "description": "scripts/morning-demo.sh exits successfully",
+      "owner": "worker-e",
+      "verification": "bash scripts/morning-demo.sh",
+      "state": "locally_verified",
+      "evidence": "scripts/morning-demo.sh exit 0",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-FV-03",
+      "phase": "final",
+      "description": "HTML verdicts agree with canonical JSON; no secrets in reports",
+      "owner": "worker-e",
+      "verification": "pytest tests/integration/test_report_consistency.py tests/security/test_no_secrets_in_reports.py -q",
+      "state": "locally_verified",
+      "evidence": "report consistency + no-secrets + fixtures unchanged",
+      "final_status": "locally verified"
+    },
+    {
+      "id": "AC-FV-04",
+      "phase": "final",
+      "description": "Clean-install smoke from lockfile",
+      "owner": "minder",
+      "verification": "bash scripts/clean-verify.sh",
+      "state": "locally_verified",
+      "evidence": "scripts/clean-verify.sh exit 0",
+      "final_status": "locally verified"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "events": [],
+  "spans": [],
+  "provider_trace": {},
+  "error": "composer worker cancelled by harness"
+}

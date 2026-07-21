@@ -1,0 +1,25 @@
+{
+  "fixture_id": "f1_tool_contract_v1",
+  "failure_class": "F1",
+  "version": "1",
+  "seed": 1,
+  "initial_tree_hash": "6d4f2eddab7f7c09f92b7774a67cb42b92789db478182df15a14762dc3a6b72b",
+  "expected_tree_hash": null,
+  "allowed_tools": [
+    "read_file",
+    "write_file"
+  ],
+  "allowed_paths": [
+    "hello.txt"
+  ],
+  "allowed_commands": [
+    "python oracle.py"
+  ],
+  "action_budget": 10,
+  "time_budget_sec": 60,
+  "repair_budget": 1,
+  "oracle_command": "python oracle.py",
+  "expected_artifacts": [
+    "hello.txt"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Recorded Grok classify_failure response for F3 fixture",
+  "responses": [
+    {
+      "operation": "classify_failure",
+      "response": {
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "name": "classify_failure",
+                    "arguments": "{\"fallback\": true}"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

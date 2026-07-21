@@ -1,0 +1,12 @@
+{
+  "tools": [
+    {
+      "name": "run_command",
+      "parameters": {
+        "type": "object",
+        "properties": {"command": {"type": "string"}},
+        "required": ["command"]
+      }
+    }
+  ]
+}

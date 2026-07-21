@@ -1,0 +1,53 @@
+# Generated artifacts (local only)
+artifacts/logs/
+artifacts/episodes/
+artifacts/reports/
+artifacts/coverage/
+artifacts/test-results.xml
+artifacts/snapshots/
+artifacts/.cache/
+!artifacts/ACCEPTANCE_MATRIX.json
+!artifacts/IMPLEMENTATION_MAP.md
+!artifacts/MORNING_REPORT.md
+!artifacts/acceptance/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Secrets (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+credentials.json
+secrets/
+
+# Extra generated / local state
+artifacts/workspaces/
+artifacts/objects/
+artifacts/snapshots/
+artifacts/demo-manifest.json
+artifacts/test-results.xml
+artifacts/coverage/
+.coverage
+.pytest_cache/

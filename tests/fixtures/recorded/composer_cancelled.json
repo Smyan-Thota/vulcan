@@ -1,0 +1,15 @@
+{
+  "description": "Composer run cancelled by harness",
+  "submit": {
+    "provider_run_id": "composer_run_cancel",
+    "status": "running"
+  },
+  "polls": [
+    {
+      "status": "running",
+      "provider_trace": {
+        "events": [{"type": "heartbeat"}]
+      }
+    }
+  ]
+}

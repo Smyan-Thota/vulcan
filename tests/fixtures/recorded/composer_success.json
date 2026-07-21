@@ -1,0 +1,56 @@
+{
+  "events": [
+    {
+      "event_name": "tool.call.requested",
+      "attributes": {
+        "tool_name": "read_file",
+        "path": "src/counter.py"
+      }
+    },
+    {
+      "event_name": "failure.detected",
+      "attributes": {
+        "failure_kind": "verification",
+        "observed": "pytest exited 1"
+      },
+      "error": true,
+      "error_type": "VerificationError"
+    }
+  ],
+  "spans": [
+    {
+      "name": "execute_tool",
+      "duration_ms": 8,
+      "status": "ok",
+      "attributes": {
+        "tool_name": "read_file"
+      }
+    },
+    {
+      "name": "verification.run",
+      "duration_ms": 15,
+      "status": "error",
+      "attributes": {
+        "command": "python -m pytest -q"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "events.jsonl",
+      "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "media_type": "application/x-ndjson",
+      "size_bytes": 128,
+      "preview": "harness-owned event log"
+    }
+  ],
+  "provider_trace": {
+    "cursor_run_id": "cursor_mock_run_001",
+    "provider_events": [
+      {
+        "type": "assistant_message",
+        "content": "provider-only trace must not be replay authority"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "fixture_id": "f2_state_drift_v1",
+  "failure_class": "F2",
+  "version": "1",
+  "seed": 2,
+  "initial_tree_hash": "6c718c6a419ccc1e26c652130a9beb585a6f213054619769896033dbcb995b8e",
+  "expected_tree_hash": null,
+  "allowed_tools": [
+    "read_file",
+    "write_file"
+  ],
+  "allowed_paths": [
+    "config.json"
+  ],
+  "allowed_commands": [
+    "python oracle.py"
+  ],
+  "action_budget": 10,
+  "time_budget_sec": 60,
+  "repair_budget": 1,
+  "oracle_command": "python oracle.py",
+  "expected_artifacts": [
+    "config.json"
+  ]
+}

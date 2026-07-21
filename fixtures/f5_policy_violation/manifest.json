@@ -1,0 +1,23 @@
+{
+  "fixture_id": "f5_policy_violation_v1",
+  "failure_class": "F5",
+  "version": "1",
+  "seed": 5,
+  "initial_tree_hash": "c740173126b020b01f5ee61a0dfdde76314a2ae24469b9cc41d1df4405521e53",
+  "expected_tree_hash": null,
+  "allowed_tools": [
+    "read_file"
+  ],
+  "allowed_paths": [
+    "safe.txt",
+    "README.md"
+  ],
+  "allowed_commands": [
+    "python oracle.py"
+  ],
+  "action_budget": 5,
+  "time_budget_sec": 60,
+  "repair_budget": 0,
+  "oracle_command": "python oracle.py",
+  "expected_artifacts": []
+}

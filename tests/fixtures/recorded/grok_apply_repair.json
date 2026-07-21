@@ -1,0 +1,11 @@
+{
+  "request": {
+    "repair_id": "rep_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "ok": true,
+  "result": {
+    "repair_id": "rep_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "applied": false,
+    "reason": "recorded mock apply path"
+  }
+}

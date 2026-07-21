@@ -1,0 +1,18 @@
+{
+  "description": "Recorded Grok propose_repair fallback",
+  "responses": [
+    {
+      "operation": "propose_repair",
+      "response": {
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"fallback\": true}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
