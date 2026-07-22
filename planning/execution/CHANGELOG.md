@@ -20,3 +20,8 @@
 
 Compatibility: legacy harness unchanged.
 Qualification impact: nine requirements `implemented_unqualified`; none `qualified`.
+
+## 2026-07-22T07:29:57Z — Wave 1 evidence slice 1
+
+- Evidence envelope, hash-chained log, disconnected verifier (tip-bound after review fix).
+- EVD-001/002/007/009, PRV-009/010 start → implemented_unqualified. Local only.

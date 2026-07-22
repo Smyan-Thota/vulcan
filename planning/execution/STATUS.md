@@ -1,27 +1,27 @@
 # STATUS
 
-Heartbeat (UTC): 2026-07-22T07:18:01Z  
+Heartbeat (UTC): 2026-07-22T07:29:57Z  
 Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 0 complete (unqualified); starting Wave 1 evidence substrate**  
-Loop: 15m `AGENT_LOOP_TICK_vulcan_continuum` still armed
+Current wave: **Wave 1 — Evidence substrate (slice 1)**  
+Loop: 15m armed
 
 ## Last verified tests
 
-- continuum: 51 passed
-- full suite: 237 passed (composer review)
+- continuum: see pytest this tick
+- evidence: tip-binding fix after grok review CRITICAL
 
 ## Completed this tick
 
-- Wave 0 remainder: claim persistence, metric catalog, independence/COI policy, W0 vignettes
-- Dual-agent: vulcan-grok implementer, vulcan-composer reviewer → PASS implemented_unqualified
-- IDs: CLM-001 persistence, CLM-007, EVL-004 foundation
+- Wave 1 slice 1: EventEnvelope, traceparent, EvidenceLog hash chain, ArtifactStore wrapper, BundleManifest + DisconnectedVerifier, CaptureGap
+- Dual-agent: composer implement → grok review found CRITICAL truncation/insert/swap gaps → fixed → PASS implemented_unqualified
+- IDs: EVD-001,002,007,009; PRV-009/010 start
 
 ## Next actions
 
-1. Wave 1: evidence envelope schema (EVD-001..), canonical serialization (PRV-001), content-addressed artifacts, disconnected verifier stub
-2. Alternate roles again (composer implement, grok review)
-3. Keep legacy suite green
+1. Wave 1 slice 2: signing workload identity stub, OTLP mapping notes, completeness scoring (EVD-010), privacy transforms
+2. Alternate: grok implement / composer review
+3. Keep legacy green
 
 ## Blockers
 
-B-001/B-002 open (model slug / named Task agents); pinned models continue.
+B-001/B-002 still open.

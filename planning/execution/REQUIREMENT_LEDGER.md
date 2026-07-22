@@ -27,15 +27,15 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RUN-010 | unimplemented | — | — | — | — | — | — | — |
 | RUN-011 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-012 | unimplemented | — | — | — | — | — | — | — |
-| EVD-001 | unimplemented | — | — | — | — | — | — | — |
-| EVD-002 | unimplemented | — | — | — | — | — | — | — |
+| EVD-001 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | EventEnvelope + digest | — | — | — | — |
+| EVD-002 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | traceparent parse/format | — | — | — | — |
 | EVD-003 | unimplemented | — | — | — | — | — | — | — |
 | EVD-004 | unimplemented | — | — | — | — | — | — | — |
 | EVD-005 | unimplemented | — | — | — | — | — | — | — |
 | EVD-006 | unimplemented | — | — | — | — | — | — | — |
-| EVD-007 | unimplemented | — | — | — | — | — | — | — |
+| EVD-007 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | CaptureGap enum | — | — | — | — |
 | EVD-008 | unimplemented | — | — | — | — | — | — | — |
-| EVD-009 | unimplemented | — | — | — | — | — | — | — |
+| EVD-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | duplicate delivery semantics | — | — | — | — |
 | EVD-010 | unimplemented | — | — | — | — | — | — | — |
 | EVD-011 | unimplemented | — | — | — | — | — | — | — |
 | EVD-012 | unimplemented | — | — | — | — | — | — | — |
@@ -49,8 +49,8 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | PRV-006 | unimplemented | — | — | — | — | — | — | — |
 | PRV-007 | unimplemented | — | — | — | — | — | — | — |
 | PRV-008 | unimplemented | — | — | — | — | — | — | — |
-| PRV-009 | unimplemented | — | — | — | — | — | — | — |
-| PRV-010 | unimplemented | — | — | — | — | — | — | — |
+| PRV-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | append-only hash chain + tip seal start | — | — | — | — |
+| PRV-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | DisconnectedVerifier stub start | — | — | — | — |
 | ISO-001 | unimplemented | — | — | — | — | — | — | — |
 | ISO-002 | unimplemented | — | — | — | — | — | — | — |
 | ISO-003 | unimplemented | — | — | — | — | — | — | — |
