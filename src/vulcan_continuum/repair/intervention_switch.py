@@ -93,6 +93,7 @@ def plan_provider_strategy_switch(
     estimated_cost_units: float = 0.0,
     risk_tier: RiskTier = RiskTier.NUDGE,
     intervention_id: str | None = None,
+    branch_marker: str = "switch",
 ) -> ProviderStrategySwitch:
     """Plan a provider/strategy switch as a distinct intervention (RPR-011)."""
     provider_changed = from_provider.strip() != to_provider.strip()
@@ -107,6 +108,7 @@ def plan_provider_strategy_switch(
     text = reason.strip()
     if not text:
         raise InterventionSwitchError("switch reason is required (RPR-011)")
+    marker = branch_marker.strip() or "switch"
 
     if provider_changed and strategy_changed:
         kind = StrategySwitchKind.PROVIDER_AND_STRATEGY
@@ -118,7 +120,7 @@ def plan_provider_strategy_switch(
         kind = StrategySwitchKind.STRATEGY
         suffix = to_strategy.strip()
 
-    new_branch = f"{branch}:switch:{suffix}:{uuid.uuid4().hex[:8]}"
+    new_branch = f"{branch}:{marker}:{suffix}:{uuid.uuid4().hex[:8]}"
     if new_branch == branch:
         raise InterventionSwitchError(
             "RPR-011 switch must create a distinct counterfactual branch"

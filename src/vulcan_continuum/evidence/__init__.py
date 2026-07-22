@@ -44,6 +44,7 @@ from vulcan_continuum.evidence.observer_effect import (
     ObserverEffectError,
     default_observer_effect_arms,
     refuse_mixing_observer_effect_into_baseline,
+    refuse_observer_effect_pass_without_arm_kind,
 )
 from vulcan_continuum.evidence.qualified_api import (
     EVD014_REQUIREMENT_ID,
@@ -186,6 +187,7 @@ __all__ = [
     "default_observer_effect_arms",
     "refuse_inferred_success_label",
     "refuse_mixing_observer_effect_into_baseline",
+    "refuse_observer_effect_pass_without_arm_kind",
     "require_qualified_evidence_for_report",
     "CompletenessGap",
     "CompletenessGapKind",

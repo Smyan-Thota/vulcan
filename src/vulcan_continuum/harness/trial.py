@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping, Never
+from typing import Any, Mapping, Never, Sequence
 
 from vulcan_continuum.evidence.bundle import (
     BundleManifest,
@@ -71,6 +71,21 @@ from vulcan_continuum.runtime.kill_switch import KillSwitch, KillSwitchEngagedEr
 from vulcan_continuum.runtime.network import (
     NetworkDefaultDeny,
     NetworkDestination,
+)
+from vulcan_continuum.runtime.sandbox_policy import (
+    ExecutionPlane,
+    IsolationPolicyError,
+    ResourceLimitEnvelope,
+    SandboxCapabilityLease,
+    SandboxImageDeclaration,
+    assert_sandbox_start_policy,
+    refuse_control_plane_host_execution,
+    revoke_sandbox_capabilities_on_termination,
+)
+from vulcan_continuum.runtime.execution import (
+    StructuredCommand,
+    StructuredExecutionError,
+    assert_structured_command,
 )
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
 
@@ -194,6 +209,12 @@ class ContinuumTrialHarness:
         default=(), repr=False
     )
     _completeness_required_artifacts: tuple[str, ...] = field(default=(), repr=False)
+    _sandbox_lease: SandboxCapabilityLease | None = field(default=None, repr=False)
+    _resource_limits: ResourceLimitEnvelope | None = field(default=None, repr=False)
+    _sandbox_image: SandboxImageDeclaration | None = field(default=None, repr=False)
+    _execution_plane: ExecutionPlane = field(
+        default=ExecutionPlane.SANDBOX, repr=False
+    )
 
     @property
     def trial_id(self) -> str:
@@ -398,11 +419,15 @@ class ContinuumTrialHarness:
         to_provider: str,
         reason: str,
         silent_continuation: bool = False,
+        from_strategy: str = "default",
+        to_strategy: str = "default",
+        estimated_cost_units: float = 1.0,
     ) -> ProviderFailoverDecision:
-        """Cross-provider failover: create a NEW treatment branch (ADP-011).
+        """Cross-provider failover: distinct RPR-011 intervention branch (ADP-011).
 
-        Refuses ``silent_continuation`` and refuses any path that would keep the
-        same branch id (failover ≠ equivalent continuation).
+        Composes with ``plan_provider_strategy_switch`` so failover is never
+        silent continuation of the same treatment — it carries cost, risk, and
+        a counterfactual branch id.
         """
         self._assert_running()
         prior = self.treatment_branch_id.strip() or self.trial_id
@@ -413,6 +438,9 @@ class ContinuumTrialHarness:
                 to_provider=to_provider,
                 reason=reason,
                 silent_continuation=silent_continuation,
+                from_strategy=from_strategy,
+                to_strategy=to_strategy,
+                estimated_cost_units=estimated_cost_units,
             )
         except ProviderFailoverError:
             raise
@@ -432,14 +460,7 @@ class ContinuumTrialHarness:
         self._append_event(
             event_type="adapter.provider.failover",
             actor="harness.adapter",
-            payload={
-                "prior_branch_id": decision.prior_branch_id,
-                "new_treatment_branch_id": decision.new_treatment_branch_id,
-                "from_provider": decision.from_provider,
-                "to_provider": decision.to_provider,
-                "reason": decision.reason,
-                "silent_continuation": False,
-            },
+            payload=decision.to_payload(),
         )
         return decision
 
@@ -831,12 +852,120 @@ class ContinuumTrialHarness:
         """Transition registered -> running after kill/cancel/isolation checks."""
         self._assert_kill_not_engaged()
         self._assert_not_cancelled()
+        # ISO-001: refuse untrusted work declared on the control-plane host.
+        try:
+            refuse_control_plane_host_execution(
+                plane=self._execution_plane,
+                risk_profile=self.isolation.risk_profile,
+                isolation_tier=self.isolation.isolation_tier,
+            )
+        except IsolationPolicyError as exc:
+            raise TrialHarnessError(str(exc)) from exc
         self._transition(TrialHarnessState.RUNNING)
         self._append_event(
             event_type="trial.running",
             actor="harness.control",
             payload={"run_kind": self.run_kind.value},
         )
+
+    def configure_sandbox_policy(
+        self,
+        *,
+        image: SandboxImageDeclaration,
+        resource_limits: ResourceLimitEnvelope,
+        execution_plane: ExecutionPlane = ExecutionPlane.SANDBOX,
+        host_exposures: Mapping[str, bool] | Sequence[str] = (),
+        lease_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Apply ISO-001/004/005/010 sandbox start policy (fail-closed stubs)."""
+        if self.is_terminal:
+            raise TrialHarnessError("cannot configure sandbox policy after terminal state")
+        try:
+            payload = assert_sandbox_start_policy(
+                plane=execution_plane,
+                risk_profile=self.isolation.risk_profile,
+                isolation_tier=self.isolation.isolation_tier,
+                image=image,
+                host_exposures=host_exposures,
+                resource_limits=resource_limits,
+            )
+        except IsolationPolicyError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._execution_plane = (
+            execution_plane
+            if isinstance(execution_plane, ExecutionPlane)
+            else ExecutionPlane(str(execution_plane))
+        )
+        self._sandbox_image = image
+        self._resource_limits = resource_limits
+        self._sandbox_lease = SandboxCapabilityLease(
+            lease_id=lease_id or f"lease_{self.run_id}"
+        )
+        self._append_event(
+            event_type="isolation.sandbox.policy_configured",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def execute_structured_command(
+        self,
+        command: StructuredCommand | Sequence[str] | Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """ISO-007: accept only structured argv; refuse unauthorized shell."""
+        self._assert_running()
+        try:
+            normalized = assert_structured_command(command)
+        except StructuredExecutionError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        payload = {
+            "argv": list(normalized.argv),
+            "shell": normalized.shell,
+            "requirement_id": normalized.requirement_id,
+            "status": "accepted_structured",
+        }
+        self._append_event(
+            event_type="isolation.command.structured",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def terminate_sandbox_capabilities(
+        self,
+        *,
+        guest_cleanup_succeeded: bool = False,
+        reason: str = "sandbox_termination",
+    ) -> dict[str, Any]:
+        """ISO-011: revoke credentials and network even if guest cleanup fails."""
+        network_payload = self.network_mediator.revoke_all_capabilities(
+            guest_cleanup_succeeded=guest_cleanup_succeeded,
+            reason=reason,
+        )
+        lease_payload: dict[str, Any] = {}
+        if self._sandbox_lease is not None:
+            revoke_sandbox_capabilities_on_termination(
+                self._sandbox_lease,
+                guest_cleanup_succeeded=guest_cleanup_succeeded,
+            )
+            lease_payload = {
+                "lease_id": self._sandbox_lease.lease_id,
+                "revoked": self._sandbox_lease.revoked,
+                "credentials_active": self._sandbox_lease.credentials_active,
+                "network_capabilities_active": self._sandbox_lease.network_capabilities_active,
+                "audit": list(self._sandbox_lease.revoke_audit),
+            }
+        payload = {
+            "network": network_payload,
+            "lease": lease_payload,
+            "requirement_id": "ISO-011",
+        }
+        self._append_event(
+            event_type="isolation.sandbox.capabilities_revoked",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
 
     def request_capability(
         self,
@@ -1125,6 +1254,10 @@ class ContinuumTrialHarness:
                 f"late cancel from terminal state {self.state.value}"
             )
         self.cancellation.cancel(self.run_id)
+        self.terminate_sandbox_capabilities(
+            guest_cleanup_succeeded=False,
+            reason="trial_cancelled",
+        )
         self._set_terminal(
             TrialHarnessState.CANCELLED,
             OutcomeKind.CANCELLED,

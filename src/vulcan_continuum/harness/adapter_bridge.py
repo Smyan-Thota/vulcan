@@ -19,6 +19,14 @@ from vulcan_continuum.adapters.session import (
     SimulatedAdapterSession,
     TrialInteractionResult,
 )
+from vulcan_continuum.repair.intervention_switch import (
+    InterventionSwitchError,
+    ProviderStrategySwitch,
+    RPR011_REQUIREMENT_ID,
+    plan_provider_strategy_switch,
+    switch_intervention_payload,
+)
+from vulcan_continuum.repair.operators import RiskTier
 from vulcan_continuum.replay.exact import CAPTURED_RESPONSE_EVENT_TYPE, ExactReplayResult
 
 AdapterSession = LiveAdapterSession | RecordedAdapterSession | SimulatedAdapterSession
@@ -37,13 +45,41 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ProviderFailoverDecision:
-    """Cross-provider failover creates a new treatment branch (ADP-011)."""
+    """Cross-provider failover as a distinct RPR-011 intervention branch (ADP-011)."""
 
     prior_branch_id: str
     new_treatment_branch_id: str
     from_provider: str
     to_provider: str
     reason: str
+    intervention_switch: ProviderStrategySwitch
+    from_strategy: str = "default"
+    to_strategy: str = "default"
+
+    @property
+    def estimated_cost_units(self) -> float:
+        return self.intervention_switch.estimated_cost_units
+
+    @property
+    def risk_tier(self) -> RiskTier:
+        return self.intervention_switch.risk_tier
+
+    def to_payload(self) -> dict[str, Any]:
+        """Serialize failover + distinct intervention fields for evidence."""
+        switch_payload = switch_intervention_payload(self.intervention_switch)
+        return {
+            "prior_branch_id": self.prior_branch_id,
+            "new_treatment_branch_id": self.new_treatment_branch_id,
+            "from_provider": self.from_provider,
+            "to_provider": self.to_provider,
+            "from_strategy": self.from_strategy,
+            "to_strategy": self.to_strategy,
+            "reason": self.reason,
+            "silent_continuation": False,
+            "failover_is_distinct_intervention": True,
+            "requirement_ids": ["ADP-011", RPR011_REQUIREMENT_ID],
+            "intervention_switch": switch_payload,
+        }
 
 
 def plan_provider_failover(
@@ -53,8 +89,16 @@ def plan_provider_failover(
     to_provider: str,
     reason: str,
     silent_continuation: bool = False,
+    from_strategy: str = "default",
+    to_strategy: str = "default",
+    estimated_cost_units: float = 1.0,
+    risk_tier: RiskTier = RiskTier.NUDGE,
 ) -> ProviderFailoverDecision:
-    """Plan cross-provider failover; refuse silent continuation of the same branch (ADP-011)."""
+    """Plan cross-provider failover as a distinct RPR-011 intervention (ADP-011).
+
+    Composes with ``plan_provider_strategy_switch`` so failover carries cost,
+    risk, and a counterfactual branch — never silent continuation.
+    """
     if silent_continuation:
         raise ProviderFailoverError(
             "cross-provider failover must not silently continue the same treatment branch "
@@ -74,17 +118,39 @@ def plan_provider_failover(
     branch = current_branch_id.strip()
     if not branch:
         raise ProviderFailoverError("failover requires a non-empty current_branch_id (ADP-011)")
-    new_branch = f"{branch}:failover:{to_norm}:{uuid.uuid4().hex[:8]}"
-    if new_branch == branch:
+
+    try:
+        switch = plan_provider_strategy_switch(
+            prior_branch_id=branch,
+            from_provider=from_norm,
+            to_provider=to_norm,
+            from_strategy=from_strategy,
+            to_strategy=to_strategy,
+            reason=text,
+            estimated_cost_units=estimated_cost_units,
+            risk_tier=risk_tier,
+            intervention_id=f"failover_{uuid.uuid4().hex[:12]}",
+            branch_marker="failover",
+        )
+    except InterventionSwitchError as exc:
+        raise ProviderFailoverError(
+            f"failover refused as silent/non-distinct intervention (RPR-011/ADP-011): {exc}"
+        ) from exc
+
+    if switch.counterfactual_branch_id == branch:
         raise ProviderFailoverError(
             "failover must create a distinct treatment branch (ADP-011)"
         )
+
     return ProviderFailoverDecision(
-        prior_branch_id=branch,
-        new_treatment_branch_id=new_branch,
+        prior_branch_id=switch.prior_branch_id,
+        new_treatment_branch_id=switch.counterfactual_branch_id,
         from_provider=from_norm,
         to_provider=to_norm,
         reason=text,
+        intervention_switch=switch,
+        from_strategy=from_strategy.strip() or "default",
+        to_strategy=to_strategy.strip() or "default",
     )
 
 

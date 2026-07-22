@@ -31,6 +31,7 @@ from vulcan_continuum.evidence.observer_effect import (
     ObserverEffectArmResult,
     ObserverEffectError,
     refuse_mixing_observer_effect_into_baseline,
+    refuse_observer_effect_pass_without_arm_kind,
 )
 from vulcan_continuum.evidence.qualified_api import (
     EVD014_REQUIREMENT_ID,
@@ -202,12 +203,18 @@ def refuse_observer_effect_mixing_in_report(
         ObserverEffectArmResult | Mapping[str, Any]
     ],
     claim_arm_kind: InstrumentationArmKind | str | None = None,
+    emitting_success: bool = False,
 ) -> None:
-    """EVD-013: refuse observer-effect rows in untreated baseline report surfaces."""
+    """EVD-013: refuse observer-effect rows in untreated baseline report surfaces.
+
+    When baseline markers are absent, defaults to refuse (fail closed) unless
+    ``claim_arm_kind`` is explicitly ``observer_effect``.
+    """
     refuse_mixing_observer_effect_into_baseline(
         results=observer_effect_arm_results,
         claim_population=claim_population,
         claim_arm_kind=claim_arm_kind,
+        emitting_success=emitting_success,
     )
 
 
@@ -259,15 +266,26 @@ def build_trial_report_card(
         population = claim_population or (
             str(episode.get("population", "")) if episode else ""
         )
-        if population or claim_arm_kind is not None:
-            try:
-                refuse_observer_effect_mixing_in_report(
-                    claim_population=population or "untreated_baseline",
-                    observer_effect_arm_results=observer_effect_arm_results,
-                    claim_arm_kind=claim_arm_kind,
-                )
-            except ObserverEffectError as exc:
-                raise ContinuumReportCardError(str(exc)) from exc
+        successish = (
+            binary_label is not None
+            and binary_label.strip().upper() in _SUCCESSISH
+        )
+        # Fail closed when baseline markers absent: default-refuse observer mix
+        # on PASS/SUCCESS surfaces and any surface without explicit observer arm.
+        try:
+            refuse_observer_effect_mixing_in_report(
+                claim_population=population,
+                observer_effect_arm_results=observer_effect_arm_results,
+                claim_arm_kind=claim_arm_kind,
+                emitting_success=successish,
+            )
+            refuse_observer_effect_pass_without_arm_kind(
+                results=observer_effect_arm_results,
+                claim_arm_kind=claim_arm_kind,
+                binary_label=binary_label,
+            )
+        except ObserverEffectError as exc:
+            raise ContinuumReportCardError(str(exc)) from exc
         if baseline_claims:
             try:
                 refuse_observer_effect_in_untreated_claims(

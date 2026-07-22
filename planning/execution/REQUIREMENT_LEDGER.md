@@ -51,17 +51,17 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | PRV-008 | unimplemented | — | — | — | — | — | — | — |
 | PRV-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | append-only hash chain + tip seal start | — | — | — | — |
 | PRV-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | DisconnectedVerifier stub start | — | — | — | — |
-| ISO-001 | unimplemented | — | — | — | — | — | — | — |
+| ISO-001 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-002 | implemented_unqualified | src/vulcan_continuum/runtime/isolation.py | tests/continuum/test_runtime_wave2_slice2.py | declared tier + threat/privilege profiles | — | — | — | — |
 | ISO-003 | implemented_unqualified | src/vulcan_continuum/runtime/isolation.py | tests/continuum/test_runtime_wave2_slice2.py | hostile/high-risk require microvm+ + mediation | — | — | — | — |
-| ISO-004 | unimplemented | — | — | — | — | — | — | — |
-| ISO-005 | unimplemented | — | — | — | — | — | — | — |
+| ISO-004 | implemented_unqualified | — | — | — | — | — | — | — |
+| ISO-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-006 | unimplemented | — | — | — | — | — | — | — |
-| ISO-007 | unimplemented | — | — | — | — | — | — | — |
+| ISO-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-008 | implemented_unqualified | src/vulcan_continuum/runtime/network.py | tests/continuum/test_runtime_wave2_slice2.py | NetworkDefaultDeny allowlist; PolicyReceipt | — | — | — | — |
 | ISO-009 | unimplemented | — | — | — | — | — | — | — |
-| ISO-010 | unimplemented | — | — | — | — | — | — | — |
-| ISO-011 | unimplemented | — | — | — | — | — | — | — |
+| ISO-010 | implemented_unqualified | — | — | — | — | — | — | — |
+| ISO-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-012 | unimplemented | — | — | — | — | — | — | — |
 | ISO-013 | unimplemented | — | — | — | — | — | — | — |
 | ISO-014 | unimplemented | — | — | — | — | — | — | — |

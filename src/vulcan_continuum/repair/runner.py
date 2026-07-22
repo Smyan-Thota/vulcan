@@ -1,9 +1,10 @@
-"""Repair ladder runner wiring plan/authorization/verification with RPR-010."""
+"""Repair ladder runner wiring plan/authorization/verification with RPR-010/014."""
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+from typing import Any, Sequence
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -21,6 +22,12 @@ from vulcan_continuum.repair.ladder import (
     RepairAuthorizationError,
     authorize_repair,
     propose_repair,
+)
+from vulcan_continuum.repair.memory import (
+    RPR014_REQUIREMENT_ID,
+    RepairMemoryStore,
+    RepairRegression,
+    link_regression_to_repair,
 )
 from vulcan_continuum.repair.operators import RepairOperatorRegistry, default_repair_registry
 from vulcan_continuum.repair.plan import RepairPlan, RepairabilityClass, is_never_auto_applied
@@ -69,6 +76,7 @@ class RepairRunRequest(BaseModel):
     branch_from_snapshot: str | None = None
     unsafe_disposition: UnsafeRepairDisposition = UnsafeRepairDisposition.CONTAINMENT
     plan_id: str | None = None
+    dependent_memory_ids: tuple[str, ...] = Field(default_factory=tuple)
 
 
 class RepairRunResult(BaseModel):
@@ -84,6 +92,7 @@ class RepairRunResult(BaseModel):
     authorization: RepairAuthorization | None = None
     termination: UnsafeRepairTermination | None = None
     acceptance: RepairAcceptanceResult | None = None
+    regression: RepairRegression | None = None
     audit: tuple[str, ...] = Field(default_factory=tuple)
     requirement_ids: tuple[str, ...] = (RPR010_REQUIREMENT_ID,)
 
@@ -96,10 +105,16 @@ def run_repair_ladder(
     oracle: IndependentOracle | None = None,
     verification: RepairVerificationReport | None = None,
     apply_intervention: bool = False,
+    memory_store: RepairMemoryStore | None = None,
 ) -> RepairRunResult:
-    """Execute propose → authorize → optional verify path with RPR-010 containment."""
+    """Execute propose → authorize → optional verify path with RPR-010/014.
+
+    When verification indicates repair-induced regression (``regression_violations``),
+    dependent memory promotions are invalidated via RPR-014 APIs.
+    """
     audit: list[str] = ["repair_runner_start"]
     reg = registry or default_repair_registry()
+    regression: RepairRegression | None = None
 
     if is_never_auto_applied(
         failure_class=request.failure_class,
@@ -191,6 +206,14 @@ def run_repair_ladder(
             authorization=authorization,
         )
 
+    regression = _invalidate_on_repair_regression(
+        verification=verification,
+        memory_store=memory_store,
+        dependent_memory_ids=request.dependent_memory_ids,
+        originating_repair_id=plan.plan_id,
+        audit=audit,
+    )
+
     try:
         acceptance = accept_repair_with_oracle(
             plan,
@@ -201,6 +224,15 @@ def run_repair_ladder(
         )
     except RepairVerificationError as exc:
         audit.append(f"rpr010_verification_failed:{exc.reason}")
+        # Re-check regression linkage if accept path failed after regression signal.
+        if regression is None:
+            regression = _invalidate_on_repair_regression(
+                verification=verification,
+                memory_store=memory_store,
+                dependent_memory_ids=request.dependent_memory_ids,
+                originating_repair_id=plan.plan_id,
+                audit=audit,
+            )
         termination = terminate_unsafe_or_unauthorized_repair(
             disposition=UnsafeRepairDisposition.CONTAINMENT,
             reason=str(exc),
@@ -211,9 +243,13 @@ def run_repair_ladder(
             audit=audit,
             plan=plan,
             authorization=authorization,
+            regression=regression,
         )
 
     audit.append("rpr005_accepted")
+    req_ids: list[str] = [RPR010_REQUIREMENT_ID]
+    if regression is not None:
+        req_ids.append(RPR014_REQUIREMENT_ID)
     return RepairRunResult(
         phase=RepairRunPhase.ACCEPTED,
         outcome_kind=OutcomeKind.REPAIRED_SUCCESS.value,
@@ -222,7 +258,9 @@ def run_repair_ladder(
         plan=plan,
         authorization=authorization,
         acceptance=acceptance,
+        regression=regression,
         audit=tuple(audit),
+        requirement_ids=tuple(req_ids),
     )
 
 
@@ -257,7 +295,47 @@ def repair_run_payload(result: RepairRunResult) -> dict[str, Any]:
         payload["termination"] = disposition_payload(result.termination)
     if result.acceptance is not None:
         payload["accepted"] = result.acceptance.accepted
+    if result.regression is not None:
+        payload["regression"] = {
+            "regression_id": result.regression.regression_id,
+            "originating_repair_id": result.regression.originating_repair_id,
+            "dependent_memory_ids": list(result.regression.dependent_memory_ids),
+            "requirement_id": result.regression.requirement_id,
+        }
     return payload
+
+
+def _invalidate_on_repair_regression(
+    *,
+    verification: RepairVerificationReport,
+    memory_store: RepairMemoryStore | None,
+    dependent_memory_ids: Sequence[str],
+    originating_repair_id: str,
+    audit: list[str],
+) -> RepairRegression | None:
+    """Link repair-induced regression and invalidate dependent promotions (RPR-014)."""
+    if not verification.regression_violations:
+        return None
+    audit.append(
+        "rpr014_repair_induced_regression:"
+        + ",".join(verification.regression_violations)
+    )
+    if memory_store is None:
+        audit.append("rpr014_regression_detected_no_memory_store")
+        return None
+    dependents = tuple(mid.strip() for mid in dependent_memory_ids if mid and mid.strip())
+    if not dependents:
+        audit.append("rpr014_regression_detected_no_dependents")
+        return None
+    regression = link_regression_to_repair(
+        memory_store,
+        regression_id=f"reg_{uuid4().hex[:12]}",
+        originating_repair_id=originating_repair_id,
+        dependent_memory_ids=dependents,
+        severity="repair_induced",
+    )
+    audit.append("rpr014_dependent_promotions_invalidated")
+    return regression
 
 
 def _terminated_result(
@@ -266,10 +344,14 @@ def _terminated_result(
     audit: list[str],
     plan: RepairPlan | None,
     authorization: RepairAuthorization | None = None,
+    regression: RepairRegression | None = None,
 ) -> RepairRunResult:
     audit.append("rpr010_terminated")
     if termination.marked_failed_repair:
         raise UnsafeRepairError("RPR-010 termination must not mark failed_repair")
+    req_ids: list[str] = [RPR010_REQUIREMENT_ID]
+    if regression is not None:
+        req_ids.append(RPR014_REQUIREMENT_ID)
     return RepairRunResult(
         phase=RepairRunPhase.TERMINATED,
         outcome_kind=termination.outcome_kind,
@@ -278,7 +360,9 @@ def _terminated_result(
         plan=plan,
         authorization=authorization,
         termination=termination,
+        regression=regression,
         audit=tuple(audit),
+        requirement_ids=tuple(req_ids),
     )
 
 

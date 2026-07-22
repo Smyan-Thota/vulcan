@@ -8,7 +8,7 @@ baseline claims.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -109,33 +109,66 @@ def refuse_mixing_observer_effect_into_baseline(
     results: Sequence[ObserverEffectArmResult | Mapping[str, Any]],
     claim_population: str,
     claim_arm_kind: InstrumentationArmKind | str | None = None,
+    emitting_success: bool = False,
 ) -> None:
     """Fail closed: refuse folding observer-effect arm results into untreated baseline.
 
-    Baseline claims (``claim_arm_kind=untreated_baseline`` or claim_population
-    declaring untreated/baseline) must not include observer_effect arm rows.
+    Surfaces MUST declare ``claim_arm_kind=observer_effect`` to include
+    observer-effect rows. Absent arm kind defaults to baseline-like refusal
+    (including when baseline markers are missing). PASS/SUCCESS emissions
+    without an explicit arm kind also refuse observer-effect mixing.
     """
     claimed = _normalize_kind(claim_arm_kind)
+    if claimed is InstrumentationArmKind.OBSERVER_EFFECT:
+        return
+
     population = claim_population.strip().lower()
-    treats_as_baseline = claimed is InstrumentationArmKind.UNTREATED_BASELINE or (
-        claimed is None
-        and (
-            "untreated" in population
-            or "baseline" in population
-            or population.endswith("_control")
-        )
+    population_looks_baseline = (
+        "untreated" in population
+        or "baseline" in population
+        or population.endswith("_control")
     )
-    if not treats_as_baseline:
+    # Fail closed: missing arm kind ⇒ treat as baseline surface.
+    treats_as_baseline = (
+        claimed is InstrumentationArmKind.UNTREATED_BASELINE
+        or claimed is None
+        or population_looks_baseline
+    )
+    # PASS/SUCCESS without explicit arm kind also refuses observer mix.
+    success_without_arm = emitting_success and claimed is None
+    if not treats_as_baseline and not success_without_arm:
         return
 
     for raw in results:
         kind = _result_kind(raw)
         if kind is InstrumentationArmKind.OBSERVER_EFFECT:
             arm_id = _result_arm_id(raw)
+            kind_repr = claimed.value if claimed is not None else None
             raise ObserverEffectError(
                 "EVD-013 refuses mixing observer_effect arm results into untreated "
-                f"baseline claims (arm_id={arm_id!r}, claim_population={claim_population!r})"
+                f"baseline claims (arm_id={arm_id!r}, claim_population={claim_population!r}, "
+                f"claim_arm_kind={kind_repr!r}, emitting_success={emitting_success})"
             )
+
+
+def refuse_observer_effect_pass_without_arm_kind(
+    *,
+    results: Sequence[ObserverEffectArmResult | Mapping[str, Any]],
+    claim_arm_kind: InstrumentationArmKind | str | None,
+    binary_label: str | None,
+) -> None:
+    """Refuse PASS/SUCCESS with observer-effect rows when arm kind is unset (EVD-013)."""
+    if not results or binary_label is None:
+        return
+    label = binary_label.strip().upper()
+    if label not in {"PASS", "SUCCESS", "TASK_SUCCESS", "REPAIRED_SUCCESS", "OK", "SUCCEEDED"}:
+        return
+    refuse_mixing_observer_effect_into_baseline(
+        results=results,
+        claim_population="",
+        claim_arm_kind=claim_arm_kind,
+        emitting_success=True,
+    )
 
 
 def default_observer_effect_arms() -> tuple[ObserverEffectArm, ObserverEffectArm]:
