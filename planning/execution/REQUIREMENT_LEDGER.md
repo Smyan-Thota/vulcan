@@ -29,22 +29,22 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RUN-012 | unimplemented | — | — | — | — | — | — | — |
 | EVD-001 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | EventEnvelope + digest | — | — | — | — |
 | EVD-002 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | traceparent parse/format | — | — | — | — |
-| EVD-003 | unimplemented | — | — | — | — | — | — | — |
+| EVD-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | OTLP mapping notes developmental | — | — | — | — |
 | EVD-004 | unimplemented | — | — | — | — | — | — | — |
 | EVD-005 | unimplemented | — | — | — | — | — | — | — |
 | EVD-006 | unimplemented | — | — | — | — | — | — | — |
 | EVD-007 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | CaptureGap enum | — | — | — | — |
 | EVD-008 | unimplemented | — | — | — | — | — | — | — |
 | EVD-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | duplicate delivery semantics | — | — | — | — |
-| EVD-010 | unimplemented | — | — | — | — | — | — | — |
+| EVD-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | checklist completeness scoring | — | — | — | — |
 | EVD-011 | unimplemented | — | — | — | — | — | — | — |
 | EVD-012 | unimplemented | — | — | — | — | — | — | — |
 | EVD-013 | unimplemented | — | — | — | — | — | — | — |
 | EVD-014 | unimplemented | — | — | — | — | — | — | — |
 | PRV-001 | unimplemented | — | — | — | — | — | — | — |
 | PRV-002 | unimplemented | — | — | — | — | — | — | — |
-| PRV-003 | unimplemented | — | — | — | — | — | — | — |
-| PRV-004 | unimplemented | — | — | — | — | — | — | — |
+| PRV-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | local-test HMAC signing stub | — | — | — | — |
+| PRV-004 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | verify fail-closed; identity bind residual | — | — | — | — |
 | PRV-005 | unimplemented | — | — | — | — | — | — | — |
 | PRV-006 | unimplemented | — | — | — | — | — | — | — |
 | PRV-007 | unimplemented | — | — | — | — | — | — | — |

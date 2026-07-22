@@ -31,6 +31,7 @@ packages = ["src/repair_harness", "src/vulcan_continuum"]
 "src/vulcan_continuum/data/metric_catalog.json" = "vulcan_continuum/data/metric_catalog.json"
 "src/vulcan_continuum/data/metric_catalog.yaml" = "vulcan_continuum/data/metric_catalog.yaml"
 "src/vulcan_continuum/data/metric_catalog.md" = "vulcan_continuum/data/metric_catalog.md"
+"src/vulcan_continuum/evidence/otlp_mapping.md" = "vulcan_continuum/evidence/otlp_mapping.md"
 
 [tool.hatch.build.targets.sdist]
 include = [

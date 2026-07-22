@@ -25,3 +25,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 
 - Evidence envelope, hash-chained log, disconnected verifier (tip-bound after review fix).
 - EVD-001/002/007/009, PRV-009/010 start → implemented_unqualified. Local only.
+
+## 2026-07-22T07:45:08Z — Wave 1 slice 2
+
+- Signing stub, completeness, privacy, OTLP notes. PRV-003/004 start, EVD-003/010 (+ EVD-007 deepen). Local commit only.

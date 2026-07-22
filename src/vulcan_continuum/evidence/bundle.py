@@ -20,6 +20,13 @@ from vulcan_continuum.evidence.log import (
     EvidenceLog,
     EvidenceLogError,
 )
+from vulcan_continuum.evidence.signing import (
+    BundleSignature,
+    BundleVerificationResult,
+    LocalTestSigningKey,
+    SignatureStatus,
+    SignatureTrustStore,
+)
 
 BUNDLE_MANIFEST_SCHEMA = "vulcan_continuum.bundle_manifest.v1"
 
@@ -44,6 +51,8 @@ class BundleManifest(BaseModel):
     evidence_log_digest: str
     evidence_record_count: int
     manifest_digest: str | None = None
+    # Detached signature over manifest_digest (excluded from digest_payload).
+    signature: BundleSignature | None = None
 
     @field_validator("trial_id", "run_id")
     @classmethod
@@ -112,18 +121,40 @@ class BundleManifest(BaseModel):
         digest = self.compute_digest()
         return self.model_copy(update={"manifest_digest": digest})
 
+    def sign(self, key: LocalTestSigningKey) -> BundleManifest:
+        """Attach a local-test signature over the sealed manifest digest."""
+        sealed = self if self.manifest_digest is not None else self.seal()
+        if sealed.manifest_digest is None:
+            raise BundleVerificationError("manifest_digest is required before signing")
+        # Re-seal to ensure digest matches current payload before signing.
+        sealed = sealed.seal()
+        assert sealed.manifest_digest is not None
+        signature = key.sign_digest(sealed.manifest_digest)
+        return sealed.model_copy(update={"signature": signature})
+
     def to_canonical_dict(self) -> dict[str, Any]:
         data = self.model_dump(mode="json")
         data["created_at"] = self.created_at.isoformat().replace("+00:00", "Z")
         data["capture_gaps"] = {
             key: gap.value for key, gap in sorted(self.capture_gaps.items())
         }
+        if self.signature is None:
+            data["signature"] = None
+        else:
+            data["signature"] = self.signature.model_dump(mode="json")
         return data
 
     def save(self, bundle_dir: Path | str) -> Path:
         root = Path(bundle_dir)
         root.mkdir(parents=True, exist_ok=True)
         sealed = self.seal()
+        # Preserve an existing signature only if it still matches the digest.
+        if self.signature is not None and sealed.manifest_digest == self.manifest_digest:
+            sealed = sealed.model_copy(update={"signature": self.signature})
+        elif self.signature is not None:
+            raise BundleVerificationError(
+                "refusing to save: signature no longer matches sealed manifest_digest"
+            )
         path = root / "manifest.json"
         path.write_text(canonical_json(sealed.to_canonical_dict()) + "\n", encoding="utf-8")
         return path
@@ -176,7 +207,12 @@ class BundleManifest(BaseModel):
 class DisconnectedVerifier:
     """Validate a portable evidence bundle without production network calls."""
 
-    def verify(self, bundle_dir: Path | str) -> None:
+    def verify(
+        self,
+        bundle_dir: Path | str,
+        *,
+        trust_store: SignatureTrustStore | None = None,
+    ) -> BundleVerificationResult:
         root = Path(bundle_dir)
         manifest = BundleManifest.load(root)
         self._verify_manifest_digest(manifest)
@@ -195,6 +231,38 @@ class DisconnectedVerifier:
         self._verify_sealed_log_tip(manifest, log, log_path)
         self._verify_artifacts(root, manifest)
         self._verify_capture_gaps(manifest)
+        return self._verify_signature(manifest, trust_store)
+
+    def _verify_signature(
+        self,
+        manifest: BundleManifest,
+        trust_store: SignatureTrustStore | None,
+    ) -> BundleVerificationResult:
+        if manifest.signature is None:
+            return BundleVerificationResult(
+                signature_status=SignatureStatus.ABSENT,
+                notes=[
+                    "unsigned bundle: integrity verified; signature_status=absent",
+                    "valid signature alone must not imply trust (PRV-004)",
+                ],
+            )
+        if trust_store is None:
+            raise BundleVerificationError(
+                "signature present but no trust_store provided (fail closed)"
+            )
+        if manifest.manifest_digest is None:
+            raise BundleVerificationError("manifest_digest is required")
+        if not trust_store.verify(manifest.manifest_digest, manifest.signature):
+            raise BundleVerificationError(
+                "bundle signature verification failed (fail closed)"
+            )
+        return BundleVerificationResult(
+            signature_status=SignatureStatus.VALID,
+            notes=[
+                "local test signature verified over manifest_digest",
+                "authorization/certificate/freshness remain unchecked (PRV-004)",
+            ],
+        )
 
     def _verify_manifest_digest(self, manifest: BundleManifest) -> None:
         if manifest.manifest_digest is None:
