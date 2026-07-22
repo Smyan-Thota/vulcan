@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-07-22 — Wave 0 ledger closure (tick 28, local, uncommitted)
+
+- HUM-010: fail-closed refuse of UI/report wording implying live execution, exact replay, or verified repair when evidence mode does not support it; wired into `human_factors/wording.py` and `reporting/report_card.py`.
+- FOR-001..006: deep fail-closed formal assurance stubs under `src/vulcan_continuum/formal/` (lifecycle models, counterexample regression, policy analysis, assurance cases, limitations).
+- FOR-006 CRITICAL harden (vulcan-grok review): refuse paraphrases that represent model proof as proof of all implementation behavior.
+- No `qualified` claims; legacy harness untouched.
+
 ## 2026-07-22 — Wave 0 remaining items (local, uncommitted)
 
 - ClaimRegistry content-addressed JSON persistence under `artifacts/continuum/claims/` (CLM-001); fail closed on tamper/corrupt.

@@ -184,10 +184,10 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | HUM-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | HUM-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | HUM-009 | implemented_unqualified | — | — | — | — | — | — | — |
-| HUM-010 | unimplemented | — | — | — | — | — | — | — |
-| FOR-001 | unimplemented | — | — | — | — | — | — | — |
-| FOR-002 | unimplemented | — | — | — | — | — | — | — |
-| FOR-003 | unimplemented | — | — | — | — | — | — | — |
-| FOR-004 | unimplemented | — | — | — | — | — | — | — |
-| FOR-005 | unimplemented | — | — | — | — | — | — | — |
-| FOR-006 | unimplemented | — | — | — | — | — | — | — |
+| HUM-010 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-001 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-002 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-003 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-004 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| FOR-006 | implemented_unqualified | — | — | — | — | — | — | — |

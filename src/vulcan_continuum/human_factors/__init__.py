@@ -1,4 +1,4 @@
-"""Human control and reporting fail-closed gates (HUM-001..009)."""
+"""Human control and reporting fail-closed gates (HUM-001..010)."""
 
 from vulcan_continuum.human_factors.controls import (
     HUM001_REQUIREMENT_ID,
@@ -18,6 +18,13 @@ from vulcan_continuum.human_factors.controls import (
     require_high_impact_approval_preview,
     require_non_approve_only_controls,
     require_operator_signal_distinction,
+)
+from vulcan_continuum.human_factors.wording import (
+    HUM010_REQUIREMENT_ID,
+    EvidenceModeCapabilities,
+    capabilities_from_adapter_mode,
+    capabilities_from_report_context,
+    refuse_misleading_interface_wording,
 )
 from vulcan_continuum.human_factors.reporting import (
     HUM005_REQUIREMENT_ID,
@@ -49,6 +56,7 @@ __all__ = [
     "HUM007_REQUIREMENT_ID",
     "HUM008_REQUIREMENT_ID",
     "HUM009_REQUIREMENT_ID",
+    "HUM010_REQUIREMENT_ID",
     "REQUIRED_A11Y_CHECKS",
     "REQUIRED_CONTROL_ACTIONS",
     "REQUIRED_NEAR_POSITIVE_SECTIONS",
@@ -56,6 +64,7 @@ __all__ = [
     "AccessibilityValidation",
     "AdjudicatorMetrics",
     "DualChannelReport",
+    "EvidenceModeCapabilities",
     "HighImpactApprovalPreview",
     "HumanDecisionRecord",
     "HumanFactorsError",
@@ -64,7 +73,10 @@ __all__ = [
     "OperatorSignalKind",
     "ReportWithLimitations",
     "StableIdentifierRegistry",
+    "capabilities_from_adapter_mode",
+    "capabilities_from_report_context",
     "record_human_decision",
+    "refuse_misleading_interface_wording",
     "refuse_unattributed_human_decision",
     "require_accessibility_validation",
     "require_adjudicator_metrics",

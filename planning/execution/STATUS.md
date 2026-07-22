@@ -1,43 +1,44 @@
 # Continuum execution status
 
-Updated: 2026-07-22T13:51:25Z
+Updated: 2026-07-22T13:58:04Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–27: prior + **DAT-001..010, OPS-001..012, HUM-001..009** (+ PRV seal / BNM-010 strengthen)
+**Wave-0 ledger closure** — all requirement IDs at least `implemented_unqualified` (none `qualified`)
 
 ## Active slice
-Tick 27 — PASS review (DAT-002 CRITICAL composition fix) → DAT/OPS/HUM set `implemented_unqualified`
+Tick 28 — PASS review (FOR-006 CRITICAL paraphrase fix) → HUM-010 + FOR-001..006 IU
 
 ## Latest dual-agent result
-- vulcan-grok implementer: data_governance, operations, human_factors packages; PRV seal + BNM-010 experiment wire
-- vulcan-composer reviewer: PASS after composing DAT-002 into DAT-001 allowlist path; recommend IU; not qualified
+- vulcan-composer implementer: HUM-010 wording refuse + formal/ assurance stubs
+- vulcan-grok reviewer: PASS after FOR-006 overclaim harden; recommend IU; not qualified
+
+## Ledger snapshot
+- unimplemented: **0**
+- implemented_unqualified: **187**
+- qualified: **1**
 
 ## Next recommended slices
-1. HUM-010 misleading UI wording refuse
-2. FOR-001..006 formal assurance family
-3. Remaining PRV-009/010 if unimplemented
-4. Continuum wave-0 ledger closure check + morning summary
-5. Keep dual-agent loop
-
-## Remaining unimplemented (approx)
-7 ledger rows (HUM-010 + FOR-* expected)
+1. Qualification gates toward first `qualified` claims (evidence completeness + live keys)
+2. Wire more stubs into hot paths (collection, seal, experiment always-on)
+3. Add `formal/lifecycle_models.tla` artifact referenced by FOR-001
+4. Morning demo / clean-verify continuity with continuum package
+5. Dual-agent loop may continue for qualification; wave-0 IU coverage complete
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
-- Sensitive capture default-off
-- Analytics outage ≠ kill-switch disable
-- Evidence ≠ inference ≠ policy ≠ oracle ≠ human
-- Production-derived needs BNM-010 review
+- No misleading live/exact/verified-repair wording
+- Model proof ≠ implementation proof
 - Legacy F1–F5 = legacy-v0.1 only
+- Nothing `qualified` without gates
 
 ## Blockers
 - B-001: use `cursor-grok-4.5-medium` (not bare grok-4.5)
 - B-002: named project agents via model pin + role prompt
-- Live provider keys still absent
+- Live provider keys still absent (blocks live qualification)
 
 ## Loop
-15m continuum ticks continue from this STATUS.md
+15m continuum ticks continue from this STATUS.md (qualification / wiring deepen)

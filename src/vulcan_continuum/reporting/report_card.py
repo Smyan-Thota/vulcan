@@ -46,6 +46,12 @@ from vulcan_continuum.evidence.observer_effect import (
     refuse_mixing_observer_effect_into_baseline,
     refuse_observer_effect_pass_without_arm_kind,
 )
+from vulcan_continuum.human_factors.wording import (
+    HUM010_REQUIREMENT_ID,
+    capabilities_from_report_context,
+    refuse_misleading_interface_wording,
+)
+from vulcan_continuum.human_factors.controls import HumanFactorsError
 from vulcan_continuum.evidence.qualified_api import (
     EVD014_REQUIREMENT_ID,
     QualifiedEvidenceError,
@@ -284,11 +290,49 @@ def build_claim_aggregation_report(
     return report
 
 
+def refuse_misleading_report_wording(
+    *,
+    adapter_modes: Sequence[str],
+    ui_wording: Sequence[str] | None = None,
+    human_readable_summary: str | None = None,
+    replay_mode: str | None = None,
+    repair_verified: bool = False,
+    sealed_evidence: bool = False,
+) -> None:
+    """HUM-010: refuse report/UI wording unsupported by evidence mode."""
+    caps = capabilities_from_report_context(
+        adapter_modes=adapter_modes,
+        replay_mode=replay_mode,
+        repair_verified=repair_verified,
+        sealed_evidence=sealed_evidence,
+    )
+    texts: list[str] = []
+    if human_readable_summary:
+        texts.append(human_readable_summary)
+    if ui_wording:
+        texts.extend(ui_wording)
+    if not texts:
+        return
+    try:
+        refuse_misleading_interface_wording(
+            texts,
+            caps,
+            surface_id="report_card",
+        )
+    except HumanFactorsError as exc:
+        raise ContinuumReportCardError(str(exc)) from exc
+
+
 def build_trial_report_card(
     *,
     trial_id: str,
     run_id: str,
     trial_result_cards: Sequence[Mapping[str, Any]],
+    ui_wording: Sequence[str] | None = None,
+    human_readable_summary: str | None = None,
+    replay_mode: str | None = None,
+    repair_verified: bool = False,
+    sealed_evidence: bool = False,
     binary_label: str | None = None,
     episode: Mapping[str, Any] | None = None,
     predicates: Sequence[str] = (),
@@ -356,6 +400,15 @@ def build_trial_report_card(
             except ObserverEffectError as exc:
                 raise ContinuumReportCardError(str(exc)) from exc
     refuse_missing_or_unknown_adapter_mode(trial_result_cards)
+    adapter_modes = [str(card["ADAPTER_MODE"]).strip() for card in trial_result_cards]
+    refuse_misleading_report_wording(
+        adapter_modes=adapter_modes,
+        ui_wording=ui_wording,
+        human_readable_summary=human_readable_summary,
+        replay_mode=replay_mode,
+        repair_verified=repair_verified,
+        sealed_evidence=sealed_evidence,
+    )
     refuse_invented_success_from_incomplete_evidence(
         binary_label=binary_label,
         qualified_evidence=qualified_evidence,
@@ -364,7 +417,6 @@ def build_trial_report_card(
         capture_gaps=capture_gaps,
     )
     when = generated_at or datetime.now(timezone.utc)
-    adapter_modes = [str(card["ADAPTER_MODE"]).strip() for card in trial_result_cards]
     primary_mode = adapter_modes[-1] if adapter_modes else "none"
 
     card: dict[str, Any] = {
@@ -386,8 +438,14 @@ def build_trial_report_card(
             "CLM-010": "legacy fixture evidence is not live-agent effectiveness",
             "EVD-013": "observer-effect arms must not mix into untreated baseline",
             "EVD-014": "report generators must not infer missing success states",
+            "HUM-010": "wording must not imply live/exact/verified beyond evidence mode",
         },
     }
+    req_ids = list(card.get("requirement_ids", []))
+    if ui_wording or human_readable_summary:
+        if HUM010_REQUIREMENT_ID not in req_ids:
+            req_ids.append(HUM010_REQUIREMENT_ID)
+        card["requirement_ids"] = req_ids
 
     if claim_governance is not None:
         card["claim_governance_detail"] = build_claim_governance_report(
