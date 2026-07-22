@@ -1,35 +1,38 @@
 # Continuum execution status
 
-Updated: 2026-07-22T12:58:54Z
+Updated: 2026-07-22T13:19:28Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–24: prior + **EVL-007/008/010..018, ContinuumExperiment, BNM-001**
+Wave 0–25: prior + **BNM-002..009, CLM-005/006/008/009, RUN-006/010/012**
 
 ## Active slice
-Tick 24 — PASS review → EVL-007/008/010..018 + BNM-001 `implemented_unqualified`
+Tick 25 — PASS review (RUN-012 CRITICAL seal immutability fix) → BNM/CLM/RUN set `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-composer implementer: remaining EVL modules + experiment runner + BNM-001
-- vulcan-grok reviewer: PASS (28 scoped); recommend IU; ContinuumExperiment strengthens prior EVL; not qualified
+- vulcan-grok implementer: foundry BNM family, claim lifecycle stubs, run lineage/seal, experiment BNM wire
+- vulcan-composer reviewer: PASS after MappingProxyType+digest seal fix; recommend IU; not qualified
 
 ## Next recommended slices
-1. BNM-002..009 benchmark family
-2. CLM-005/006/008/009 claim lifecycle
-3. RUN-006/010/012 + PRV remaining
-4. Wire BNM into ContinuumExperiment
+1. Wire CLM-005/006/008/009 into ClaimRegistry / experiment surfaces
+2. PRV-001/002/005..008 provenance deepen
+3. DAT / OPS / HUM remaining families
+4. BNM-010 if present
 5. Keep dual-agent loop
+
+## Remaining unimplemented (approx)
+45 ledger rows
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
 - No label leakage / population mixing
-- Preregistration before outcome inspection
-- Separate endpoints (no overall_success conflation)
-- Zero observed rare failures ≠ zero risk
-- Fixture repeats ≠ independent trials
+- Benchmark provenance + access-set separation required
+- Material claim dependency change → revoke/requalify
+- Non-success trials remain visible
+- Sealed runs immutable (new linked corrections only)
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

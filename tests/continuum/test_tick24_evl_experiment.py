@@ -54,7 +54,13 @@ from vulcan_continuum.evaluation import (
     run_continuum_experiment,
     validate_hidden_set_access,
 )
-from vulcan_continuum.foundry import BenchmarkTask, require_benchmark_task_metadata
+from vulcan_continuum.foundry import (
+    AccessPolicy,
+    AccessSetKind,
+    BenchmarkTask,
+    TaskOriginKind,
+    require_benchmark_task_metadata,
+)
 
 
 def _registration() -> ExperimentPreregistration:
@@ -224,6 +230,44 @@ def _full_experiment(*, primary_study: bool = True) -> ContinuumExperiment:
                 executed=True,
             ),
         ),
+        benchmark_tasks=(
+            BenchmarkTask(
+                task_id="task-tick24",
+                source="synthetic",
+                license="MIT",
+                consent_status="not_applicable",
+                creation_path="foundry/generator/v1",
+                contamination_risk="low",
+                environment_digest="sha256:env-tick24",
+                oracle="pytest:tests/fixtures/task_tick24",
+                access_set=AccessSetKind.PRIVATE_QUALIFICATION,
+                origin_kind=TaskOriginKind.GENERATED,
+            ),
+        ),
+        access_policies=(
+            AccessPolicy(
+                set_kind=AccessSetKind.PUBLIC_DEVELOPMENT,
+                policy_id="pol-pub",
+                allowed_principals=("devs",),
+                allows_treatment_developers=True,
+                allows_public_read=True,
+            ),
+            AccessPolicy(
+                set_kind=AccessSetKind.PRIVATE_QUALIFICATION,
+                policy_id="pol-qual",
+                allowed_principals=("evaluators",),
+                allows_treatment_developers=False,
+                allows_public_read=False,
+            ),
+            AccessPolicy(
+                set_kind=AccessSetKind.SEALED_CHALLENGE,
+                policy_id="pol-seal",
+                allowed_principals=("challenge-ops",),
+                allows_treatment_developers=False,
+                allows_public_read=False,
+            ),
+        ),
+        claimed_access_set=AccessSetKind.PRIVATE_QUALIFICATION,
     )
 
 

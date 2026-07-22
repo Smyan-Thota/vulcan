@@ -1,10 +1,10 @@
-"""Continuum release experiment runner wiring EVL gates (tick 24)."""
+"""Continuum release experiment runner wiring EVL gates (tick 24+) and BNM provenance."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Sequence
+from typing import Any
 
 from vulcan_continuum.evaluation.ablations import (
     EVL007_REQUIREMENT_ID,
@@ -90,6 +90,19 @@ from vulcan_continuum.evaluation.stratification import (
     StratifiedSlice,
     require_result_stratification,
 )
+from vulcan_continuum.foundry.access_policy import (
+    BNM002_REQUIREMENT_ID,
+    AccessPolicy,
+    AccessSetKind,
+    TaskAccessBinding,
+    refuse_task_access_set_mixing,
+    require_separate_access_policies,
+)
+from vulcan_continuum.foundry.benchmark_task import (
+    BNM001_REQUIREMENT_ID,
+    BenchmarkTask,
+    require_benchmark_task_metadata,
+)
 
 
 class ContinuumExperimentError(ValueError):
@@ -103,7 +116,7 @@ class ContinuumExperimentError(ValueError):
 
 @dataclass
 class ContinuumExperiment:
-    """Release-level experiment stub requiring EVL gates before reporting."""
+    """Release-level experiment stub requiring EVL + BNM gates before reporting."""
 
     registration: ExperimentPreregistration
     sampling_design: SamplingDesign
@@ -124,11 +137,16 @@ class ContinuumExperiment:
     stratified_slices: tuple[StratifiedSlice, ...] = field(default_factory=tuple)
     ablation_base: RegisteredBaseState | None = None
     ablation_arms: tuple[AblationArm, ...] = field(default_factory=tuple)
+    benchmark_tasks: tuple[BenchmarkTask | dict[str, Any], ...] = field(
+        default_factory=tuple
+    )
+    access_policies: tuple[AccessPolicy, ...] = field(default_factory=tuple)
+    claimed_access_set: AccessSetKind | None = None
     _outcomes_inspected: bool = field(default=False, repr=False)
     _registered_gates: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def register(self) -> dict[str, Any]:
-        """Validate preregistration and sampling before any outcome inspection."""
+        """Validate preregistration, sampling, and BNM provenance before inspection."""
         reg = require_preregistration(self.registration)
         sampling = require_explicit_sampling_design(self.sampling_design)
         plan = require_declared_analysis_plan(self.analysis_plan)
@@ -136,6 +154,7 @@ class ContinuumExperiment:
             controls = require_primary_study_controls(self.controls)
         else:
             controls = {"requirement_id": EVL006_REQUIREMENT_ID, "skipped": True}
+        bnm_payload = self._require_benchmark_provenance()
         self._registered_gates = {
             EVL001_REQUIREMENT_ID: assert_preregistered_before_outcome_inspection(
                 reg,
@@ -144,6 +163,8 @@ class ContinuumExperiment:
             EVL003_REQUIREMENT_ID: sampling,
             EVL008_REQUIREMENT_ID: plan,
             EVL006_REQUIREMENT_ID: controls,
+            BNM001_REQUIREMENT_ID: bnm_payload["bnm001"],
+            BNM002_REQUIREMENT_ID: bnm_payload["bnm002"],
         }
         return {
             "experiment_id": reg.experiment_id,
@@ -181,11 +202,16 @@ class ContinuumExperiment:
         return payload
 
     def build_report(self) -> dict[str, Any]:
-        """Assemble a release report after all EVL gates pass (fail closed)."""
+        """Assemble a release report after all EVL/BNM gates pass (fail closed)."""
         self._require_outcomes_inspected()
+        # Re-validate BNM provenance at report time (refuse tasks lacking BNM-001).
+        bnm_payload = self._require_benchmark_provenance()
         report: dict[str, Any] = {
             "experiment_id": self.registration.experiment_id,
-            "gates": {},
+            "gates": {
+                BNM001_REQUIREMENT_ID: bnm_payload["bnm001"],
+                BNM002_REQUIREMENT_ID: bnm_payload["bnm002"],
+            },
         }
 
         fixture_payload = self.apply_fixture_independence()
@@ -273,6 +299,75 @@ class ContinuumExperiment:
         report["qualified"] = False
         report["status"] = "implemented_unqualified"
         return report
+
+    def _require_benchmark_provenance(self) -> dict[str, Any]:
+        """BNM-001/002: refuse registration/report without task provenance + access policy."""
+        if not self.benchmark_tasks:
+            raise ContinuumExperimentError(
+                "BNM-001 requires benchmark tasks with provenance for continuum experiments",
+                reason="missing_benchmark_tasks",
+                requirement_id=BNM001_REQUIREMENT_ID,
+            )
+        task_payloads: list[dict[str, Any]] = []
+        bindings: list[TaskAccessBinding] = []
+        for task in self.benchmark_tasks:
+            payload = require_benchmark_task_metadata(task)
+            task_payloads.append(payload)
+            access_set = None
+            if isinstance(task, BenchmarkTask):
+                access_set = task.access_set
+                task_id = task.task_id
+            else:
+                raw_access = task.get("access_set")
+                if raw_access is not None:
+                    access_set = (
+                        raw_access
+                        if isinstance(raw_access, AccessSetKind)
+                        else AccessSetKind(str(raw_access).strip().lower())
+                    )
+                task_id = str(task.get("task_id", ""))
+            if access_set is None:
+                raise ContinuumExperimentError(
+                    f"BNM-002 requires access_set on task {task_id!r}",
+                    reason="missing_task_access_set",
+                    requirement_id=BNM002_REQUIREMENT_ID,
+                )
+            bindings.append(TaskAccessBinding(task_id=task_id, set_kind=access_set))
+
+        if not self.access_policies:
+            raise ContinuumExperimentError(
+                "BNM-002 requires separate access policies for continuum experiments",
+                reason="missing_access_policies",
+                requirement_id=BNM002_REQUIREMENT_ID,
+            )
+        policy_payload = require_separate_access_policies(list(self.access_policies))
+        claimed = self.claimed_access_set
+        if claimed is None:
+            kinds = {b.set_kind for b in bindings}
+            if len(kinds) != 1:
+                raise ContinuumExperimentError(
+                    "BNM-002 refuses mixed access sets without claimed_access_set",
+                    reason="mixed_access_sets",
+                    requirement_id=BNM002_REQUIREMENT_ID,
+                )
+            claimed = next(iter(kinds))
+        refuse_task_access_set_mixing(bindings, claimed_set=claimed)
+        return {
+            "bnm001": {
+                "requirement_id": BNM001_REQUIREMENT_ID,
+                "task_count": len(task_payloads),
+                "tasks": task_payloads,
+                "complete": True,
+                "qualified": False,
+            },
+            "bnm002": {
+                **policy_payload,
+                "claimed_access_set": claimed.value,
+                "bindings": [
+                    {"task_id": b.task_id, "set_kind": b.set_kind.value} for b in bindings
+                ],
+            },
+        }
 
     def _require_outcomes_inspected(self) -> None:
         if not self._outcomes_inspected:

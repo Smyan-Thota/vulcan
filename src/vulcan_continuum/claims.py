@@ -1,4 +1,9 @@
-"""Versioned claim registry and CLM-001..004 / CLM-010 helpers."""
+"""Versioned claim registry and CLM-001..004 / CLM-010 helpers.
+
+CLM-005/006/008/009 live in sibling modules:
+``claim_dependencies``, ``trial_visibility``, ``emergency_exceptions``,
+``claim_corrections``.
+"""
 
 from __future__ import annotations
 
@@ -107,6 +112,16 @@ class ClaimRegistry:
 
     def get(self, claim_id: str, version: str) -> Claim | None:
         return self._claims.get((claim_id, version))
+
+    def update_status(self, claim_id: str, version: str, status: ClaimStatus) -> Claim:
+        """Replace claim status in-place (CLM-005 dependency invalidation)."""
+        key = (claim_id, version)
+        existing = self._claims.get(key)
+        if existing is None:
+            raise ClaimValidationError(f"claim {claim_id}@{version} is not registered")
+        updated = existing.model_copy(update={"status": status})
+        self._claims[key] = updated
+        return updated
 
     def list_versions(self, claim_id: str) -> list[str]:
         return sorted(

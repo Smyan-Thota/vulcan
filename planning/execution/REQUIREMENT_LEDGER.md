@@ -9,24 +9,24 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | CLM-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | CLM-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | CLM-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
-| CLM-005 | unimplemented | — | — | — | — | — | — | — |
-| CLM-006 | unimplemented | — | — | — | — | — | — | — |
+| CLM-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| CLM-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | CLM-007 | implemented_unqualified | src/vulcan_continuum/policies/independence.md | tests/continuum/test_independence_policy.py | Wave0 policy text + loader; not runtime enforcement | — | — | — | — |
-| CLM-008 | unimplemented | — | — | — | — | — | — | — |
-| CLM-009 | unimplemented | — | — | — | — | — | — | — |
+| CLM-008 | implemented_unqualified | — | — | — | — | — | — | — |
+| CLM-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | CLM-010 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-004 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | lifecycle state machine | — | — | — | — |
 | RUN-005 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | illegal transition reject | — | — | — | — |
-| RUN-006 | unimplemented | — | — | — | — | — | — | — |
+| RUN-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | RUN-007 | implemented_unqualified | src/vulcan_continuum/runtime/cancellation.py | tests/continuum/test_runtime_wave2_slice2.py | cancel fan-out within bound_ms; late fail-closed | — | — | — | — |
 | RUN-008 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | kill switch global+scoped | — | — | — | — |
 | RUN-009 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | idempotent activity dedupe | — | — | — | — |
-| RUN-010 | unimplemented | — | — | — | — | — | — | — |
+| RUN-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | RUN-011 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
-| RUN-012 | unimplemented | — | — | — | — | — | — | — |
+| RUN-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-001 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | EventEnvelope + digest | — | — | — | — |
 | EVD-002 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | traceparent parse/format | — | — | — | — |
 | EVD-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | OTLP mapping notes developmental | — | — | — | — |
@@ -144,14 +144,14 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVL-017 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-018 | implemented_unqualified | — | — | — | — | — | — | — |
 | BNM-001 | implemented_unqualified | — | — | — | — | — | — | — |
-| BNM-002 | unimplemented | — | — | — | — | — | — | — |
-| BNM-003 | unimplemented | — | — | — | — | — | — | — |
-| BNM-004 | unimplemented | — | — | — | — | — | — | — |
-| BNM-005 | unimplemented | — | — | — | — | — | — | — |
-| BNM-006 | unimplemented | — | — | — | — | — | — | — |
-| BNM-007 | unimplemented | — | — | — | — | — | — | — |
-| BNM-008 | unimplemented | — | — | — | — | — | — | — |
-| BNM-009 | unimplemented | — | — | — | — | — | — | — |
+| BNM-002 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-003 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-004 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-006 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-007 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-008 | implemented_unqualified | — | — | — | — | — | — | — |
+| BNM-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | BNM-010 | unimplemented | — | — | — | — | — | — | — |
 | DAT-001 | unimplemented | — | — | — | — | — | — | — |
 | DAT-002 | unimplemented | — | — | — | — | — | — | — |
