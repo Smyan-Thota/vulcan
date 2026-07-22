@@ -21,6 +21,7 @@ from vulcan_continuum.adapters.semantics import (
     AdapterConditionKind,
     AdapterSemanticsStub,
     extract_adp008_condition,
+    resolve_adp008_from_transport,
 )
 from vulcan_continuum.outcomes import OutcomeKind
 
@@ -47,16 +48,57 @@ class ProviderFailureKind(str, Enum):
 
 
 class ProviderTransportError(Exception):
-    """Transport-level failure from a live provider boundary."""
+    """Transport-level failure from a live provider boundary.
+
+    Optional ``condition_kind`` maps the failure onto an ADP-008 boundary
+    condition (rate limit, disconnect, cancellation, ambiguous completion).
+    NETWORK failures without an explicit condition map to DISCONNECT.
+    """
 
     def __init__(
         self,
         message: str,
         *,
         kind: ProviderFailureKind = ProviderFailureKind.PROVIDER,
+        condition_kind: AdapterConditionKind | None = None,
     ) -> None:
         super().__init__(message)
         self.kind = kind
+        self.condition_kind = condition_kind
+
+    @classmethod
+    def rate_limited(cls, message: str = "provider rate limited") -> ProviderTransportError:
+        return cls(
+            message,
+            kind=ProviderFailureKind.PROVIDER,
+            condition_kind=AdapterConditionKind.RATE_LIMITED,
+        )
+
+    @classmethod
+    def disconnected(cls, message: str = "provider disconnect") -> ProviderTransportError:
+        return cls(
+            message,
+            kind=ProviderFailureKind.NETWORK,
+            condition_kind=AdapterConditionKind.DISCONNECT,
+        )
+
+    @classmethod
+    def cancelled(cls, message: str = "provider call cancelled") -> ProviderTransportError:
+        return cls(
+            message,
+            kind=ProviderFailureKind.INTERNAL,
+            condition_kind=AdapterConditionKind.CANCELLATION,
+        )
+
+    @classmethod
+    def ambiguous_completion(
+        cls, message: str = "ambiguous provider completion"
+    ) -> ProviderTransportError:
+        return cls(
+            message,
+            kind=ProviderFailureKind.PROVIDER,
+            condition_kind=AdapterConditionKind.AMBIGUOUS_COMPLETION,
+        )
 
 
 class ProviderTransport(Protocol):
@@ -364,12 +406,10 @@ class LiveAdapterSession:
         except ProviderTransportError as exc:
             return self._failed_from_transport(exc)
         except OSError as exc:
-            return TrialInteractionResult(
-                mode=AdapterMode.LIVE,
-                status=InteractionStatus.FAILED,
-                failure_kind=ProviderFailureKind.NETWORK,
-                notes=(f"network/os error: {exc}", self.mode_label),
-                audit=("live_network_failure",),
+            # Natural transport disconnect → ADP-008 DISCONNECT (fail closed).
+            return self._materialize_transport_adp008(
+                AdapterConditionKind.DISCONNECT,
+                extra_notes=(f"network/os error: {exc}",),
             )
 
         payload = dict(raw)
@@ -389,6 +429,26 @@ class LiveAdapterSession:
         )
         return _enrich_interaction_with_metadata(result, payload)
 
+    def _materialize_transport_adp008(
+        self,
+        kind: AdapterConditionKind,
+        *,
+        extra_notes: tuple[str, ...] = (),
+    ) -> TrialInteractionResult:
+        """Materialize ADP-008 terminal for a natural transport failure — no fixtures."""
+        if self._fixture_store is not None and self._fixture_store.load_count > 0:
+            raise AdapterIntegrityError(
+                "ADP-008 transport mapping must not load fixtures (ADP-004)"
+            )
+        stub = self.semantics_stub or AdapterSemanticsStub()
+        return stub.materialize_condition_result(
+            mode=AdapterMode.LIVE,
+            kind=kind,
+            session_id=self.session_id,
+            extra_notes=extra_notes
+            + ("adp008_from_natural_transport", "no_fixture_fallback"),
+        )
+
     def _failed_from_transport(self, exc: ProviderTransportError) -> TrialInteractionResult:
         # Explicitly do not touch fixtures on failure (ADP-004/005).
         if self._fixture_store is not None:
@@ -398,6 +458,17 @@ class LiveAdapterSession:
                 raise AdapterIntegrityError(
                     "live failure path must not load fixtures (ADP-004)"
                 )
+        mapped = resolve_adp008_from_transport(
+            condition_kind=exc.condition_kind,
+            failure_kind=exc.kind.value,
+        )
+        if mapped is not None:
+            return self._materialize_transport_adp008(
+                mapped,
+                extra_notes=(
+                    f"live provider failure ({exc.kind.value}): {exc}",
+                ),
+            )
         status = _failure_status_for(exc.kind)
         return TrialInteractionResult(
             mode=AdapterMode.LIVE,

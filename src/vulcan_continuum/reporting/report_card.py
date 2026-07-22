@@ -18,10 +18,13 @@ from vulcan_continuum.adapters.claim_bridge import (
     is_legacy_fixture_episode,
 )
 from vulcan_continuum.adapters.errors import AdapterClaimBridgeError
+from vulcan_continuum.adapters.mode import AdapterMode
 from vulcan_continuum.claims import label_legacy_fixture_evidence
 
 CLM010_LEGACY_CLAIM_ID = "CLM-010-legacy-v0.1"
 CLM010_REQUIREMENT_ID = "CLM-010"
+
+_KNOWN_ADAPTER_MODES: frozenset[str] = frozenset(m.value for m in AdapterMode)
 
 
 class ContinuumReportCardError(ValueError):
@@ -41,6 +44,43 @@ def refuse_unlabeled_legacy_continuum_pass(episode: Mapping[str, Any]) -> None:
         "refusing Continuum report PASS from legacy fixture episode without "
         "CLM-010 legacy label (CLM-010)"
     )
+
+
+def refuse_missing_or_unknown_adapter_mode(
+    trial_result_cards: Sequence[Mapping[str, Any]],
+) -> None:
+    """Refuse ADAPTER_MODE missing/unknown when interactions are present (ADP-003).
+
+    Empty interaction lists are allowed (no mode to validate). Any present
+    interaction must carry a known AdapterMode value — never default to
+    ``unknown`` or silently omit the field.
+    """
+    if not trial_result_cards:
+        return
+    for idx, card in enumerate(trial_result_cards):
+        if "ADAPTER_MODE" not in card:
+            raise ContinuumReportCardError(
+                f"refusing report card: interaction[{idx}] missing ADAPTER_MODE "
+                "(ADP-003); unlabeled interactions are not Continuum evidence"
+            )
+        raw = card.get("ADAPTER_MODE")
+        if raw is None:
+            raise ContinuumReportCardError(
+                f"refusing report card: interaction[{idx}] ADAPTER_MODE is null "
+                "(ADP-003)"
+            )
+        mode = str(raw).strip()
+        if not mode or mode.lower() == "unknown":
+            raise ContinuumReportCardError(
+                f"refusing report card: interaction[{idx}] ADAPTER_MODE="
+                f"{mode!r} is missing/unknown (ADP-003)"
+            )
+        if mode not in _KNOWN_ADAPTER_MODES:
+            raise ContinuumReportCardError(
+                f"refusing report card: interaction[{idx}] ADAPTER_MODE={mode!r} "
+                f"is not a known AdapterMode; expected one of "
+                f"{sorted(_KNOWN_ADAPTER_MODES)} (ADP-003)"
+            )
 
 
 def validate_continuum_claim_emission(
@@ -77,11 +117,9 @@ def build_trial_report_card(
     generated_at: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a structured Continuum trial report card with prominent ADAPTER_MODE."""
+    refuse_missing_or_unknown_adapter_mode(trial_result_cards)
     when = generated_at or datetime.now(timezone.utc)
-    adapter_modes = [
-        str(card.get("ADAPTER_MODE", "unknown"))
-        for card in trial_result_cards
-    ]
+    adapter_modes = [str(card["ADAPTER_MODE"]).strip() for card in trial_result_cards]
     primary_mode = adapter_modes[-1] if adapter_modes else "none"
 
     card: dict[str, Any] = {

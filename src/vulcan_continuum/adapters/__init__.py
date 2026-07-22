@@ -1,9 +1,30 @@
-"""Continuum provider-neutral adapter layer (ADP-001..006, CLM-010 claim bridge)."""
+"""Continuum provider-neutral adapter layer (ADP-001..012, CLM-010 claim bridge)."""
 
+from vulcan_continuum.adapters.alias_probe import (
+    ADP009_REQUIREMENT_ID,
+    MATERIAL_DEFAULT_KEYS,
+    AliasDefaultProbeRegistry,
+    AliasDefaultProbeStub,
+    AliasProbeError,
+    ContinuousProbeSchedulerStub,
+    ModelAliasFingerprint,
+    ProbeTickResult,
+    QualificationStatus,
+    adp009_semantics_rule,
+)
 from vulcan_continuum.adapters.claim_bridge import (
     emit_continuum_binary_claim_from_episode,
     has_clm010_legacy_label,
     is_legacy_fixture_episode,
+)
+from vulcan_continuum.adapters.conformance import (
+    ADP012_REQUIREMENT_ID,
+    AdapterConformanceError,
+    AdapterConformanceRunnerStub,
+    ConformanceCheckResult,
+    adp012_semantics_rule,
+    check_adp008_semantics_unmutated,
+    check_outcome_kind_table_unmutated,
 )
 from vulcan_continuum.adapters.errors import (
     AdapterCapabilityError,
@@ -53,6 +74,7 @@ from vulcan_continuum.adapters.semantics import (
     adp008_semantics_rule,
     default_adp008_policies,
     extract_adp008_condition,
+    resolve_adp008_from_transport,
 )
 from vulcan_continuum.adapters.session import (
     FIXTURE_PROVENANCE_MARKER,
@@ -70,15 +92,29 @@ from vulcan_continuum.adapters.session import (
     SimulatedResponseBank,
     TrialInteractionResult,
 )
+from vulcan_continuum.adapters.tool_auth import (
+    ADP010_REQUIREMENT_ID,
+    ToolAuthDecision,
+    ToolAuthDecisionKind,
+    ToolAuthError,
+    ToolProtocolAuthStub,
+    adp010_semantics_rule,
+)
 
 __all__ = [
     "ADP008_CONDITION_REQUEST_KEY",
     "ADP008_REQUIREMENT_ID",
+    "ADP009_REQUIREMENT_ID",
+    "ADP010_REQUIREMENT_ID",
+    "ADP012_REQUIREMENT_ID",
     "CAPABILITY_MANIFEST_SCHEMA",
     "FIXTURE_PROVENANCE_MARKER",
+    "MATERIAL_DEFAULT_KEYS",
     "SIMULATED_PROVENANCE_MARKER",
     "AdapterCapabilityError",
     "AdapterClaimBridgeError",
+    "AdapterConformanceError",
+    "AdapterConformanceRunnerStub",
     "AdapterError",
     "AdapterIntegrityError",
     "AdapterMode",
@@ -88,9 +124,14 @@ __all__ = [
     "AdapterConditionPolicy",
     "AdapterConditionTerminal",
     "AdapterSemanticsStub",
+    "AliasDefaultProbeRegistry",
+    "AliasDefaultProbeStub",
+    "AliasProbeError",
     "CancellationCapability",
     "CapabilityManifest",
+    "ConformanceCheckResult",
     "ConformanceLevel",
+    "ContinuousProbeSchedulerStub",
     "DegradationAuditRecord",
     "ExactReplayAdapterHandle",
     "ExactReplayTransportError",
@@ -99,19 +140,31 @@ __all__ = [
     "InMemoryProviderTransport",
     "InteractionStatus",
     "LiveAdapterSession",
+    "ModelAliasFingerprint",
     "ModelVersionVisibility",
     "ObservabilityCoverage",
+    "ProbeTickResult",
     "ProviderFailoverError",
     "ProviderMetadata",
     "ProviderFailureKind",
     "ProviderTransportError",
+    "QualificationStatus",
     "RecordedAdapterSession",
     "SimulatedAdapterSession",
     "SimulatedResponseBank",
+    "ToolAuthDecision",
+    "ToolAuthDecisionKind",
+    "ToolAuthError",
+    "ToolProtocolAuthStub",
     "ToolSemantics",
     "ToolVisibility",
     "TrialInteractionResult",
     "adp008_semantics_rule",
+    "adp009_semantics_rule",
+    "adp010_semantics_rule",
+    "adp012_semantics_rule",
+    "check_adp008_semantics_unmutated",
+    "check_outcome_kind_table_unmutated",
     "default_adp008_policies",
     "enrich_interaction_with_metadata",
     "emit_continuum_binary_claim_from_episode",
@@ -127,5 +180,6 @@ __all__ = [
     "manifests_dir",
     "parse_capability_manifest",
     "require_adapter_mode",
+    "resolve_adp008_from_transport",
     "validate_capability_manifest_payload",
 ]

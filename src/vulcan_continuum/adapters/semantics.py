@@ -283,3 +283,29 @@ def adp008_semantics_rule() -> str:
         "cancellation, and ambiguous completion MUST have explicit semantics and "
         "MUST NOT silently succeed or fall back to recorded fixtures."
     )
+
+
+# ProviderFailureKind.value → AdapterConditionKind for natural transport failures.
+# Credential/generic provider/internal do not auto-map (remain explicit FAILED /
+# INCONCLUSIVE without inventing a boundary condition).
+_TRANSPORT_FAILURE_KIND_TO_CONDITION: dict[str, AdapterConditionKind] = {
+    "network": AdapterConditionKind.DISCONNECT,
+}
+
+
+def resolve_adp008_from_transport(
+    *,
+    condition_kind: AdapterConditionKind | None,
+    failure_kind: str | None,
+) -> AdapterConditionKind | None:
+    """Map a natural transport failure to an ADP-008 condition when sensible.
+
+    Explicit ``condition_kind`` always wins. Otherwise NETWORK maps to DISCONNECT.
+    Rate limit / cancellation / ambiguous completion require explicit condition
+    on the transport error — never invent from opaque provider messages.
+    """
+    if condition_kind is not None:
+        return condition_kind
+    if failure_kind is None:
+        return None
+    return _TRANSPORT_FAILURE_KIND_TO_CONDITION.get(failure_kind)

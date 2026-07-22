@@ -9,6 +9,7 @@ from vulcan_continuum.reporting import (
     CLM010_LEGACY_CLAIM_ID,
     ContinuumReportCardError,
     build_trial_report_card,
+    refuse_missing_or_unknown_adapter_mode,
     refuse_unlabeled_legacy_continuum_pass,
     render_report_card_html,
     validate_continuum_claim_emission,
@@ -98,3 +99,34 @@ def test_non_pass_legacy_episode_does_not_require_clm010_label() -> None:
         episode=episode,
     )
     assert report["binary_claim"]["label"] == "FAIL"
+
+
+def test_refuse_missing_adapter_mode_when_interactions_present() -> None:
+    with pytest.raises(ContinuumReportCardError, match="missing ADAPTER_MODE"):
+        build_trial_report_card(
+            trial_id="trial-nomode",
+            run_id="run-nomode",
+            trial_result_cards=[{"status": "success", "outcome_kind": "task_success"}],
+        )
+
+
+def test_refuse_unknown_adapter_mode_literal() -> None:
+    with pytest.raises(ContinuumReportCardError, match="missing/unknown"):
+        refuse_missing_or_unknown_adapter_mode(
+            [{"ADAPTER_MODE": "unknown", "status": "success"}]
+        )
+    with pytest.raises(ContinuumReportCardError, match="not a known AdapterMode"):
+        build_trial_report_card(
+            trial_id="trial-bogus",
+            run_id="run-bogus",
+            trial_result_cards=[{"ADAPTER_MODE": "live-ish", "status": "success"}],
+        )
+
+
+def test_empty_interactions_allow_none_mode() -> None:
+    report = build_trial_report_card(
+        trial_id="trial-empty",
+        run_id="run-empty",
+        trial_result_cards=[],
+    )
+    assert report["ADAPTER_MODE"] == "none"

@@ -1,26 +1,26 @@
 # Continuum execution status
 
-Updated: 2026-07-22T10:01:29Z
+Updated: 2026-07-22T10:15:45Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–12: prior + **ADP-008 semantics stubs, reporting surfaces, require_registry default**
+Wave 0–13: prior + **ADP-009/010/012 stubs, transport→ADP-008 mapping, report-card ADAPTER_MODE refuse**
 
 ## Active slice
-Tick 12 — PASS review → ADP-008 `implemented_unqualified` (CLM-010 reinforced)
+Tick 13 — PASS review → ADP-009, ADP-010, ADP-012 `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-composer implementer: ADP-008 policies + live/sim hooks; reporting/; require_registry=True
-- vulcan-grok reviewer: PASS (63 scoped); ADP-008 → IU; CLM-010 stay IU; do not newly credit CLM-001/004
+- vulcan-grok implementer: alias probe INVALIDATION, tool auth deny-default, conformance stub, transport mapping, report harden
+- vulcan-composer reviewer: PASS (48/48 scoped); ADP-009/010/012 → IU; not qualified
 
 ## Next recommended slices
-1. ADP-009 alias/default probes + qualification invalidation stubs
-2. ADP-010 tool-protocol auth stubs
-3. Map natural transport failures → ADP-008 condition kinds
-4. Harden report card: refuse ADAPTER_MODE=unknown
-5. Deeper RPR/EVD qualification gates
+1. Wire ADP-009/010 into live/simulated invoke paths
+2. Deeper RPR/EVD qualification gates
+3. Evidence/OTLP completeness toward qualification
+4. Foundry vignette corpus expansion
+5. Keep dual-agent loop
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
@@ -30,6 +30,7 @@ Tick 12 — PASS review → ADP-008 `implemented_unqualified` (CLM-010 reinforce
 - No population mixing in uplift
 - Simulated ≠ recorded ≠ live
 - Failover ≠ equivalent continuation
+- Alias change ≠ same treatment
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers
