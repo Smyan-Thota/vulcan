@@ -1,26 +1,26 @@
 # Continuum execution status
 
-Updated: 2026-07-22T09:46:03Z
+Updated: 2026-07-22T10:01:29Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–11: prior waves + **SimulatedAdapterSession, AdapterRegistry, ADP-011 harness failover, live→exact-replay handoff**
+Wave 0–12: prior + **ADP-008 semantics stubs, reporting surfaces, require_registry default**
 
 ## Active slice
-Tick 11 — PASS review → ADP-011 `implemented_unqualified`
+Tick 12 — PASS review → ADP-008 `implemented_unqualified` (CLM-010 reinforced)
 
 ## Latest dual-agent result
-- vulcan-grok implementer: simulated session, registry, failover branch API, transport handoff
-- vulcan-composer reviewer: PASS (51/51 scoped); ADP-011 → implemented_unqualified; not qualified
+- vulcan-composer implementer: ADP-008 policies + live/sim hooks; reporting/; require_registry=True
+- vulcan-grok reviewer: PASS (63 scoped); ADP-008 → IU; CLM-010 stay IU; do not newly credit CLM-001/004
 
 ## Next recommended slices
-1. ADP-008 explicit semantics stubs (rate limit/retry/stream/cancel/ambiguous)
-2. Claim/report surfaces so legacy PASS ≠ Continuum claim
-3. Require registry on harness production paths (opt-in → default-on)
-4. Deeper RPR/EVD qualification gates
-5. Keep dual-agent loop
+1. ADP-009 alias/default probes + qualification invalidation stubs
+2. ADP-010 tool-protocol auth stubs
+3. Map natural transport failures → ADP-008 condition kinds
+4. Harden report card: refuse ADAPTER_MODE=unknown
+5. Deeper RPR/EVD qualification gates
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback

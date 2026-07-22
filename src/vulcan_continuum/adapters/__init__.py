@@ -43,6 +43,17 @@ from vulcan_continuum.adapters.mode import (
     require_adapter_mode,
 )
 from vulcan_continuum.adapters.registry import AdapterRegistry
+from vulcan_continuum.adapters.semantics import (
+    ADP008_CONDITION_REQUEST_KEY,
+    ADP008_REQUIREMENT_ID,
+    AdapterConditionKind,
+    AdapterConditionPolicy,
+    AdapterConditionTerminal,
+    AdapterSemanticsStub,
+    adp008_semantics_rule,
+    default_adp008_policies,
+    extract_adp008_condition,
+)
 from vulcan_continuum.adapters.session import (
     FIXTURE_PROVENANCE_MARKER,
     SIMULATED_PROVENANCE_MARKER,
@@ -61,6 +72,8 @@ from vulcan_continuum.adapters.session import (
 )
 
 __all__ = [
+    "ADP008_CONDITION_REQUEST_KEY",
+    "ADP008_REQUIREMENT_ID",
     "CAPABILITY_MANIFEST_SCHEMA",
     "FIXTURE_PROVENANCE_MARKER",
     "SIMULATED_PROVENANCE_MARKER",
@@ -71,6 +84,10 @@ __all__ = [
     "AdapterMode",
     "AdapterRegistry",
     "AdapterRegistryError",
+    "AdapterConditionKind",
+    "AdapterConditionPolicy",
+    "AdapterConditionTerminal",
+    "AdapterSemanticsStub",
     "CancellationCapability",
     "CapabilityManifest",
     "ConformanceLevel",
@@ -94,8 +111,11 @@ __all__ = [
     "ToolSemantics",
     "ToolVisibility",
     "TrialInteractionResult",
+    "adp008_semantics_rule",
+    "default_adp008_policies",
     "enrich_interaction_with_metadata",
     "emit_continuum_binary_claim_from_episode",
+    "extract_adp008_condition",
     "extract_provider_metadata",
     "example_manifest_path",
     "format_adapter_mode_label",

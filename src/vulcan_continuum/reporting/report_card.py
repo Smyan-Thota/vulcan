@@ -1,0 +1,266 @@
+"""Offline Continuum trial report card (CLM-010, ADP-003).
+
+Structured and HTML report surfaces that display ``ADAPTER_MODE`` prominently and
+refuse unlabeled legacy fixture PASS from being restated as Continuum live-agent
+effectiveness.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from datetime import datetime, timezone
+from typing import Any, Mapping, Sequence
+
+from vulcan_continuum.adapters.claim_bridge import (
+    emit_continuum_binary_claim_from_episode,
+    has_clm010_legacy_label,
+    is_legacy_fixture_episode,
+)
+from vulcan_continuum.adapters.errors import AdapterClaimBridgeError
+from vulcan_continuum.claims import label_legacy_fixture_evidence
+
+CLM010_LEGACY_CLAIM_ID = "CLM-010-legacy-v0.1"
+CLM010_REQUIREMENT_ID = "CLM-010"
+
+
+class ContinuumReportCardError(ValueError):
+    """Raised when a report card would misstate evidence scope (CLM-010)."""
+
+
+def refuse_unlabeled_legacy_continuum_pass(episode: Mapping[str, Any]) -> None:
+    """Fail closed when legacy fixture PASS lacks CLM-010 labeling (CLM-010)."""
+    label = str(episode.get("binary_label", episode.get("label", ""))).strip().upper()
+    if label != "PASS":
+        return
+    if not is_legacy_fixture_episode(episode):
+        return
+    if has_clm010_legacy_label(episode):
+        return
+    raise ContinuumReportCardError(
+        "refusing Continuum report PASS from legacy fixture episode without "
+        "CLM-010 legacy label (CLM-010)"
+    )
+
+
+def validate_continuum_claim_emission(
+    episode: Mapping[str, Any],
+    *,
+    label: str,
+    predicates: Sequence[str] = (),
+    evidence_links: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Validate and emit a binary claim for report inclusion (CLM-004/010)."""
+    refuse_unlabeled_legacy_continuum_pass(
+        {**dict(episode), "binary_label": label, "label": label}
+    )
+    try:
+        return emit_continuum_binary_claim_from_episode(
+            episode,
+            label=label,
+            predicates=predicates,
+            evidence_links=evidence_links,
+        )
+    except AdapterClaimBridgeError as exc:
+        raise ContinuumReportCardError(str(exc)) from exc
+
+
+def build_trial_report_card(
+    *,
+    trial_id: str,
+    run_id: str,
+    trial_result_cards: Sequence[Mapping[str, Any]],
+    binary_label: str | None = None,
+    episode: Mapping[str, Any] | None = None,
+    predicates: Sequence[str] = (),
+    evidence_links: Sequence[str] = (),
+    generated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Build a structured Continuum trial report card with prominent ADAPTER_MODE."""
+    when = generated_at or datetime.now(timezone.utc)
+    adapter_modes = [
+        str(card.get("ADAPTER_MODE", "unknown"))
+        for card in trial_result_cards
+    ]
+    primary_mode = adapter_modes[-1] if adapter_modes else "none"
+
+    card: dict[str, Any] = {
+        "schema": "vulcan_continuum.report_card.v1",
+        "trial_id": trial_id,
+        "run_id": run_id,
+        "generated_at": when.isoformat(),
+        "ADAPTER_MODE": primary_mode,
+        "adapter_modes": adapter_modes,
+        "adapter_mode_prominent": True,
+        "interactions": [dict(c) for c in trial_result_cards],
+        "claim_governance": {
+            "CLM-001": "claims must be registered before external display",
+            "CLM-004": "binary PASS requires predicates and evidence links",
+            "CLM-010": "legacy fixture evidence is not live-agent effectiveness",
+        },
+    }
+
+    if binary_label is not None:
+        ep = dict(episode) if episode is not None else {}
+        emission = validate_continuum_claim_emission(
+            ep,
+            label=binary_label,
+            predicates=predicates,
+            evidence_links=evidence_links,
+        )
+        card["binary_claim"] = emission
+        card["live_agent_effectiveness"] = emission.get("live_agent_effectiveness", None)
+        if is_legacy_fixture_episode(ep):
+            card["legacy_fixture_evidence"] = True
+            card["legacy_claim_id"] = emission.get(
+                "legacy_claim_id", CLM010_LEGACY_CLAIM_ID
+            )
+            card["not_a_claim_of"] = emission.get("not_a_claim_of", [])
+        refuse_unlabeled_legacy_continuum_pass(
+            {**ep, "binary_label": binary_label, "label": binary_label}
+        )
+
+    return card
+
+
+def render_report_card_html(card: Mapping[str, Any]) -> str:
+    """Render an offline HTML report card with prominent ADAPTER_MODE (no remote JS)."""
+    adapter_mode = html.escape(str(card.get("ADAPTER_MODE", "unknown")))
+    trial_id = html.escape(str(card.get("trial_id", "")))
+    run_id = html.escape(str(card.get("run_id", "")))
+    generated_at = html.escape(str(card.get("generated_at", "")))
+    modes = card.get("adapter_modes") or []
+    mode_badges = "".join(
+        f'<span class="mode-badge">{html.escape(str(m))}</span>' for m in modes
+    ) or '<span class="mode-badge">none</span>'
+
+    binary = card.get("binary_claim") or {}
+    label = html.escape(str(binary.get("label", "N/A")))
+    legacy = card.get("legacy_fixture_evidence") is True
+    live_eff = card.get("live_agent_effectiveness")
+    live_eff_text = html.escape(str(live_eff))
+
+    warning_block = ""
+    if legacy:
+        not_a_claim = card.get("not_a_claim_of") or []
+        items = "".join(
+            f"<li>{html.escape(str(item))}</li>" for item in not_a_claim
+        )
+        warning_block = f"""
+<section class="warning">
+  <h2>CLM-010 — Legacy fixture evidence</h2>
+  <p>This report is <strong>legacy fixture-specific</strong> evidence only.
+     It MUST NOT be restated as live-agent Continuum effectiveness.</p>
+  <p>Legacy claim: <code>{html.escape(str(card.get("legacy_claim_id", CLM010_LEGACY_CLAIM_ID)))}</code></p>
+  <p>live_agent_effectiveness: <code>{live_eff_text}</code></p>
+  <ul>{items}</ul>
+</section>
+"""
+
+    interactions = card.get("interactions") or []
+    rows = ""
+    for idx, interaction in enumerate(interactions):
+        mode = html.escape(str(interaction.get("ADAPTER_MODE", "?")))
+        status = html.escape(str(interaction.get("status", "?")))
+        outcome = html.escape(str(interaction.get("outcome_kind", "?")))
+        rows += (
+            f"<tr><td>{idx}</td><td><strong>{mode}</strong></td>"
+            f"<td>{status}</td><td>{outcome}</td></tr>"
+        )
+
+    predicates = binary.get("predicates") or []
+    evidence = binary.get("evidence_links") or []
+    pred_html = (
+        "<ul>"
+        + "".join(f"<li><code>{html.escape(str(p))}</code></li>" for p in predicates)
+        + "</ul>"
+        if predicates
+        else '<p class="muted">none</p>'
+    )
+    ev_html = (
+        "<ul>"
+        + "".join(f"<li><code>{html.escape(str(e))}</code></li>" for e in evidence)
+        + "</ul>"
+        if evidence
+        else '<p class="muted">none</p>'
+    )
+
+    structured_json = html.escape(
+        json.dumps(dict(card), indent=2, sort_keys=True, default=str)
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Continuum report — {trial_id}</title>
+  <style>
+:root {{
+  --bg: #0f1419; --surface: #1a2332; --border: #2d3a4f; --text: #e6edf3;
+  --muted: #8b9cb3; --accent: #58a6ff; --warn: #d29922; --mode: #a371f7;
+  --mono: ui-monospace, Menlo, Monaco, Consolas, monospace;
+  --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; padding: 1.5rem; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; }}
+h1, h2 {{ margin-top: 0; }}
+code {{ font-family: var(--mono); font-size: 0.9em; }}
+section {{ background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }}
+.warning {{ border-color: var(--warn); }}
+.mode-banner {{ font-size: 1.4rem; font-weight: 700; color: var(--mode); margin: 0.5rem 0; }}
+.mode-badge {{ display: inline-block; background: #2d1f47; color: var(--mode); border: 1px solid var(--mode); border-radius: 4px; padding: 0.15rem 0.5rem; margin: 0.15rem; font-family: var(--mono); font-size: 0.85rem; }}
+.muted {{ color: var(--muted); }}
+table {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
+th, td {{ text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }}
+th {{ color: var(--muted); }}
+pre {{ background: #0d1117; border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; overflow-x: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 0.8rem; }}
+</style>
+</head>
+<body>
+<header>
+  <h1>Continuum trial report</h1>
+  <p class="muted">trial_id={trial_id} · run_id={run_id} · generated_at={generated_at}</p>
+</header>
+
+<section class="mode-section">
+  <h2>ADAPTER_MODE (prominent)</h2>
+  <p class="mode-banner">ADAPTER_MODE={adapter_mode}</p>
+  <div>{mode_badges}</div>
+</section>
+
+<section>
+  <h2>Binary claim</h2>
+  <p>label: <strong>{label}</strong></p>
+  <h3>Predicates (CLM-004)</h3>
+  {pred_html}
+  <h3>Evidence links (CLM-004)</h3>
+  {ev_html}
+</section>
+
+{warning_block}
+
+<section>
+  <h2>Interactions</h2>
+  <table>
+    <thead><tr><th>#</th><th>ADAPTER_MODE</th><th>status</th><th>outcome_kind</th></tr></thead>
+    <tbody>{rows}</tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Structured card (JSON)</h2>
+  <pre>{structured_json}</pre>
+</section>
+</body>
+</html>
+"""
+
+
+def label_legacy_episode_for_report(
+    episode: Mapping[str, Any],
+    *,
+    fixture_id: str | None = None,
+) -> dict[str, Any]:
+    """Convenience wrapper for CLM-010 labeling before report emission."""
+    return label_legacy_fixture_evidence(dict(episode), fixture_id=fixture_id)

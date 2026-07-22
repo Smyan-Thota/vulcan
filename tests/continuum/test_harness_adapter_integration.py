@@ -51,14 +51,16 @@ def _intent(**overrides: object) -> TrialIntent:
 
 
 def _register_harness(tmp_path: Path) -> ContinuumTrialHarness:
-    return ContinuumTrialHarness.register(
+    harness = ContinuumTrialHarness.register(
         intent=_intent(),
         registry=TrialIdRegistry(),
         run_id="run-adapter-wire-001",
         bundle_dir=tmp_path / "bundle",
         risk_profile=TaskRiskProfile.TRUSTED_LOW,
         isolation_tier=IsolationTier.CONTAINER,
+        require_registry=False,
     )
+    return harness
 
 
 def test_bind_live_adapter_surfaces_adapter_mode_on_trial_results(tmp_path: Path) -> None:
@@ -338,6 +340,29 @@ def test_harness_refuses_same_branch_continuation_helper(tmp_path: Path) -> None
         harness.continue_same_branch_after_failover()
 
 
+def test_bind_requires_registry_by_default(tmp_path: Path) -> None:
+    harness = ContinuumTrialHarness.register(
+        intent=_intent(),
+        registry=TrialIdRegistry(),
+        run_id="run-registry-required",
+        bundle_dir=tmp_path / "bundle-reg",
+        risk_profile=TaskRiskProfile.TRUSTED_LOW,
+        isolation_tier=IsolationTier.CONTAINER,
+    )
+    harness.start()
+    session = SimulatedAdapterSession(
+        session_id="no-reg",
+        response_bank=SimulatedResponseBank(scripts={"ok": {"text": "x"}}),
+    )
+    with pytest.raises(TrialHarnessError, match="adapter registry is required"):
+        harness.bind_adapter_session(session)
+
+    harness.allow_bind_without_registry_for_unit_tests_only()
+    harness.bind_adapter_session(session)
+    result = harness.invoke_adapter(script_key="ok")
+    assert result.mode is AdapterMode.SIMULATED
+
+
 def test_registry_enforced_bind_and_invoke(tmp_path: Path) -> None:
     harness = _register_harness(tmp_path)
     harness.start()
@@ -373,6 +398,7 @@ def test_registry_enforced_bind_and_invoke(tmp_path: Path) -> None:
     )
     registry.register(manifest)
     harness.attach_adapter_registry(registry)
+    harness._require_registry = True
 
     with pytest.raises(TrialHarnessError, match="not registered"):
         harness.bind_adapter_session(

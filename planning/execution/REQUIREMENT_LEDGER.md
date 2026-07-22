@@ -84,7 +84,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ADP-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-007 | implemented_unqualified | — | — | — | — | — | — | — |
-| ADP-008 | unimplemented | — | — | — | — | — | — | — |
+| ADP-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-009 | unimplemented | — | — | — | — | — | — | — |
 | ADP-010 | unimplemented | — | — | — | — | — | — | — |
 | ADP-011 | implemented_unqualified | — | — | — | — | — | — | — |

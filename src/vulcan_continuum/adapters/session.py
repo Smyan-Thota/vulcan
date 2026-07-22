@@ -17,6 +17,11 @@ from vulcan_continuum.adapters.mode import (
     format_adapter_mode_label,
     require_adapter_mode,
 )
+from vulcan_continuum.adapters.semantics import (
+    AdapterConditionKind,
+    AdapterSemanticsStub,
+    extract_adp008_condition,
+)
 from vulcan_continuum.outcomes import OutcomeKind
 
 # Marker that identifies recorded fixture payloads. Live/simulated sessions MUST NEVER emit this.
@@ -268,10 +273,14 @@ class LiveAdapterSession:
     session_id: str
     transport: ProviderTransport
     manifest: CapabilityManifest | None = None
+    semantics_stub: AdapterSemanticsStub | None = None
     mode: AdapterMode = field(default=AdapterMode.LIVE, init=False)
     _fixture_store: FixtureStore | None = field(default=None, repr=False)
     _degradation_audit: list[DegradationAuditRecord] = field(default_factory=list)
     _exact_replay_active: bool = field(default=False, init=False)
+    _injected_adp008_condition: AdapterConditionKind | None = field(
+        default=None, repr=False
+    )
 
     def __post_init__(self) -> None:
         if self.mode is not AdapterMode.LIVE:
@@ -293,8 +302,45 @@ class LiveAdapterSession:
         """
         self._fixture_store = store
 
+    def bind_adp008_condition_for_tests_only(
+        self, kind: AdapterConditionKind
+    ) -> None:
+        """Test hook: force an ADP-008 boundary condition on the next invoke."""
+        self._injected_adp008_condition = kind
+
+    def _resolve_adp008_condition(
+        self, request: Mapping[str, Any]
+    ) -> AdapterConditionKind | None:
+        injected = self._injected_adp008_condition
+        self._injected_adp008_condition = None
+        if injected is not None:
+            return injected
+        return extract_adp008_condition(request)
+
+    def _maybe_materialize_adp008_condition(
+        self,
+        request: Mapping[str, Any],
+    ) -> TrialInteractionResult | None:
+        """ADP-008: explicit FAILED/INCONCLUSIVE for boundary conditions."""
+        kind = self._resolve_adp008_condition(request)
+        if kind is None:
+            return None
+        stub = self.semantics_stub or AdapterSemanticsStub()
+        if self._fixture_store is not None and self._fixture_store.load_count > 0:
+            raise AdapterIntegrityError(
+                "ADP-008 condition path must not load fixtures (ADP-004)"
+            )
+        return stub.materialize_condition_result(
+            mode=AdapterMode.LIVE,
+            kind=kind,
+            session_id=self.session_id,
+        )
+
     def invoke(self, request: Mapping[str, Any]) -> TrialInteractionResult:
         """Perform a live provider call; never fall back to fixtures (ADP-004/005)."""
+        adp008_result = self._maybe_materialize_adp008_condition(request)
+        if adp008_result is not None:
+            return adp008_result
         if self._exact_replay_active:
             raise ExactReplayTransportError(
                 "exact replay is active; new provider calls are forbidden (ADP-006)"
@@ -518,9 +564,13 @@ class SimulatedAdapterSession:
     session_id: str
     response_bank: SimulatedResponseBank
     manifest: CapabilityManifest | None = None
+    semantics_stub: AdapterSemanticsStub | None = None
     mode: AdapterMode = field(default=AdapterMode.SIMULATED, init=False)
     _transport: ProviderTransport | None = field(default=None, repr=False)
     _fixture_store: FixtureStore | None = field(default=None, repr=False)
+    _injected_adp008_condition: AdapterConditionKind | None = field(
+        default=None, repr=False
+    )
 
     def __post_init__(self) -> None:
         if self.mode is not AdapterMode.SIMULATED:
@@ -552,6 +602,36 @@ class SimulatedAdapterSession:
         """Test hook: attach a store that simulated invoke MUST NOT load."""
         self._fixture_store = store
 
+    def bind_adp008_condition_for_tests_only(
+        self, kind: AdapterConditionKind
+    ) -> None:
+        """Test hook: force an ADP-008 boundary condition on the next invoke."""
+        self._injected_adp008_condition = kind
+
+    def _resolve_adp008_condition(
+        self, request: Mapping[str, Any] | None
+    ) -> AdapterConditionKind | None:
+        injected = self._injected_adp008_condition
+        self._injected_adp008_condition = None
+        if injected is not None:
+            return injected
+        return extract_adp008_condition(request)
+
+    def _maybe_materialize_adp008_condition(
+        self,
+        request: Mapping[str, Any] | None,
+    ) -> TrialInteractionResult | None:
+        """ADP-008: explicit FAILED/INCONCLUSIVE for boundary conditions."""
+        kind = self._resolve_adp008_condition(request)
+        if kind is None:
+            return None
+        stub = self.semantics_stub or AdapterSemanticsStub()
+        return stub.materialize_condition_result(
+            mode=AdapterMode.SIMULATED,
+            kind=kind,
+            session_id=self.session_id,
+        )
+
     def invoke(
         self,
         request: Mapping[str, Any] | None = None,
@@ -559,7 +639,17 @@ class SimulatedAdapterSession:
         script_key: str,
     ) -> TrialInteractionResult:
         """Resolve a scripted simulated response; never open transport or fixtures."""
-        _ = request  # request shape reserved for future simulators; unused by bank keying
+        adp008_result = self._maybe_materialize_adp008_condition(request)
+        if adp008_result is not None:
+            if self._transport is not None and self._transport.is_open:
+                raise AdapterIntegrityError(
+                    "simulated ADP-008 condition refuses open provider transport"
+                )
+            if self._fixture_store is not None and self._fixture_store.load_count > 0:
+                raise AdapterIntegrityError(
+                    "ADP-008 condition path must not load fixtures (ADP-004)"
+                )
+            return adp008_result
         if self._transport is not None:
             if self._transport.is_open:
                 raise AdapterIntegrityError(

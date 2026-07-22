@@ -1,0 +1,19 @@
+"""Continuum offline report surfaces (CLM-001/004/010, ADP-003)."""
+
+from vulcan_continuum.reporting.report_card import (
+    CLM010_LEGACY_CLAIM_ID,
+    ContinuumReportCardError,
+    build_trial_report_card,
+    refuse_unlabeled_legacy_continuum_pass,
+    render_report_card_html,
+    validate_continuum_claim_emission,
+)
+
+__all__ = [
+    "CLM010_LEGACY_CLAIM_ID",
+    "ContinuumReportCardError",
+    "build_trial_report_card",
+    "refuse_unlabeled_legacy_continuum_pass",
+    "render_report_card_html",
+    "validate_continuum_claim_emission",
+]

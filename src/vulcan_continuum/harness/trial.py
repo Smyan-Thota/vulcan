@@ -144,6 +144,7 @@ class ContinuumTrialHarness:
     _cancellation_bound_ms: int = 100
     treatment_branch_id: str = ""
     _adapter_registry: AdapterRegistry | None = field(default=None, repr=False)
+    _require_registry: bool = field(default=True, repr=False)
     _bound_adapter_id: str | None = field(default=None, repr=False)
     _adapter_session: AdapterSession | None = field(default=None, repr=False)
     _exact_replay_handle: ExactReplayAdapterHandle | None = field(default=None, repr=False)
@@ -185,6 +186,15 @@ class ContinuumTrialHarness:
         """Trial-level result surface with ADAPTER_MODE on every interaction (ADP-003)."""
         return tuple(self._trial_result_cards)
 
+    @property
+    def require_registry(self) -> bool:
+        """When True, bind_adapter_session fails without an attached registry."""
+        return self._require_registry
+
+    def allow_bind_without_registry_for_unit_tests_only(self) -> None:
+        """Opt out of registry requirement for unit tests only (production paths fail closed)."""
+        self._require_registry = False
+
     def attach_adapter_registry(self, registry: AdapterRegistry) -> None:
         """Attach a capability registry; subsequent bind/invoke enforce ADP-001/002."""
         if self._adapter_session is not None:
@@ -207,6 +217,13 @@ class ContinuumTrialHarness:
         if self._exact_replay_handle is not None:
             raise TrialHarnessError(
                 "cannot rebind adapter session during exact replay (ADP-006)"
+            )
+        if self._require_registry and self._adapter_registry is None:
+            raise TrialHarnessError(
+                "adapter registry is required before bind_adapter_session; "
+                "attach_adapter_registry first or call "
+                "allow_bind_without_registry_for_unit_tests_only() in unit tests only "
+                "(ADP-001)"
             )
         resolved_id = self._resolve_adapter_id(session, adapter_id=adapter_id)
         if self._adapter_registry is not None:
@@ -483,6 +500,7 @@ class ContinuumTrialHarness:
         capability_broker: CapabilityBroker | None = None,
         network_mediator: NetworkDefaultDeny | None = None,
         cancellation_bound_ms: int = 100,
+        require_registry: bool = True,
     ) -> ContinuumTrialHarness:
         """Register trial intent, isolation tier, and evidence log before execution."""
         if not run_id.strip():
@@ -520,6 +538,7 @@ class ContinuumTrialHarness:
             treatment_branch_id=intent.trial_id,
             _cancellation_bound_ms=cancellation_bound_ms,
             _registered_run_kind=intent.run_kind,
+            _require_registry=require_registry,
         )
         harness.cancellation.register(run_id, bound_ms=cancellation_bound_ms)
         harness._append_event(
