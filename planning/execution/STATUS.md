@@ -1,38 +1,37 @@
 # Continuum execution status
 
-Updated: 2026-07-22T13:28:13Z
+Updated: 2026-07-22T13:51:25Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–26: prior + **CLM governance wiring, PRV-001/002/005..008, BNM-010**
+Wave 0–27: prior + **DAT-001..010, OPS-001..012, HUM-001..009** (+ PRV seal / BNM-010 strengthen)
 
 ## Active slice
-Tick 26 — PASS review → PRV-001/002/005..008 + BNM-010 `implemented_unqualified` (CLM strengthen)
+Tick 27 — PASS review (DAT-002 CRITICAL composition fix) → DAT/OPS/HUM set `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-composer implementer: claim_governance hub, provenance stubs, production_review, experiment/report wire
-- vulcan-grok reviewer: PASS; recommend IU; not qualified
+- vulcan-grok implementer: data_governance, operations, human_factors packages; PRV seal + BNM-010 experiment wire
+- vulcan-composer reviewer: PASS after composing DAT-002 into DAT-001 allowlist path; recommend IU; not qualified
 
 ## Next recommended slices
-1. DAT-001.. data governance family
-2. OPS-001.. operations family
-3. HUM-001.. human factors family
-4. Wire PRV gates into seal path; BNM-010 into experiment registration
+1. HUM-010 misleading UI wording refuse
+2. FOR-001..006 formal assurance family
+3. Remaining PRV-009/010 if unimplemented
+4. Continuum wave-0 ledger closure check + morning summary
 5. Keep dual-agent loop
 
 ## Remaining unimplemented (approx)
-38 ledger rows
+7 ledger rows (HUM-010 + FOR-* expected)
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
-- No label leakage / population mixing
-- Governed claim dependency changes revoke/requalify + correction
-- Non-success trials remain visible when gated
-- Expired emergency ≠ stronger claims
-- Production-derived cases need privacy/consent/license review
+- Sensitive capture default-off
+- Analytics outage ≠ kill-switch disable
+- Evidence ≠ inference ≠ policy ≠ oracle ≠ human
+- Production-derived needs BNM-010 review
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

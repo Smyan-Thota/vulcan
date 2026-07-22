@@ -50,6 +50,7 @@ class BenchmarkTask:
     oracle: str
     access_set: AccessSetKind | None = None
     origin_kind: TaskOriginKind | None = None
+    derivation_origin: str | None = None
     requirement_id: str = BNM001_REQUIREMENT_ID
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -105,6 +106,8 @@ def require_benchmark_task_metadata(
             payload["origin_kind"] = (
                 origin.value if isinstance(origin, TaskOriginKind) else str(origin)
             )
+        if task.get("derivation_origin") is not None:
+            payload["derivation_origin"] = str(task["derivation_origin"]).strip().lower()
         return payload
 
     missing = [
@@ -135,4 +138,6 @@ def require_benchmark_task_metadata(
         payload["access_set"] = task.access_set.value
     if task.origin_kind is not None:
         payload["origin_kind"] = task.origin_kind.value
+    if task.derivation_origin is not None:
+        payload["derivation_origin"] = task.derivation_origin.strip().lower()
     return payload

@@ -9,6 +9,12 @@ from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
 from vulcan_continuum.canonical import content_digest
+from vulcan_continuum.evidence.provenance import (
+    ContentAddressedArtifact,
+    TamperEvidentManifest,
+    require_canonical_sealed_serialization,
+    require_content_addressed_manifest,
+)
 
 RUN010_REQUIREMENT_ID = "RUN-010"
 RUN012_REQUIREMENT_ID = "RUN-012"
@@ -147,6 +153,7 @@ class SealedRunRecord:
     sealed_at: datetime
     payload: Mapping[str, Any]
     requirement_id: str = RUN012_REQUIREMENT_ID
+    provenance_gates: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not self.run_id.strip() or not self.seal_digest.strip():
@@ -199,7 +206,13 @@ class SealedRunStore:
     corrections: list[SealedRunCorrection] = field(default_factory=list)
     requirement_id: str = RUN012_REQUIREMENT_ID
 
-    def seal(self, record: SealedRunRecord) -> None:
+    def seal(
+        self,
+        record: SealedRunRecord,
+        *,
+        provenance_manifest: TamperEvidentManifest | Mapping[str, Any] | None = None,
+        require_prv_gates: bool = True,
+    ) -> dict[str, Any]:
         if record.run_id in self.sealed:
             raise SealImmutabilityError(
                 f"RUN-012 run {record.run_id!r} is already sealed",
@@ -211,7 +224,32 @@ class SealedRunStore:
                 "RUN-012 seal_digest does not match payload",
                 reason="digest_mismatch",
             )
-        self.sealed[record.run_id] = record
+        gates: dict[str, Any] = {}
+        sealed_record = record
+        if require_prv_gates:
+            gates = apply_seal_provenance_gates(
+                dict(record.payload),
+                run_id=record.run_id,
+                seal_digest=record.seal_digest,
+                provenance_manifest=provenance_manifest,
+            )
+            if record.provenance_gates is None:
+                sealed_record = SealedRunRecord(
+                    run_id=record.run_id,
+                    seal_digest=record.seal_digest,
+                    sealed_at=record.sealed_at,
+                    payload=record.payload,
+                    requirement_id=record.requirement_id,
+                    provenance_gates=MappingProxyType(gates),
+                )
+        self.sealed[sealed_record.run_id] = sealed_record
+        return {
+            "requirement_id": RUN012_REQUIREMENT_ID,
+            "run_id": sealed_record.run_id,
+            "sealed": True,
+            "provenance_gates": gates or dict(sealed_record.provenance_gates or {}),
+            "qualified": False,
+        }
 
     def refuse_inplace_mutation(self, run_id: str, **_updates: Any) -> None:
         if run_id in self.sealed:
@@ -269,18 +307,70 @@ def require_sealed_run_immutability(
     }
 
 
+def apply_seal_provenance_gates(
+    payload: Mapping[str, Any],
+    *,
+    run_id: str,
+    seal_digest: str | None = None,
+    provenance_manifest: TamperEvidentManifest | Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Wire PRV-001/002 into the seal path (fail closed; not qualified)."""
+    if not run_id.strip():
+        raise SealImmutabilityError(
+            "seal provenance gates require run_id",
+            reason="missing_run_id",
+        )
+    payload_dict = dict(payload)
+    prv001 = require_canonical_sealed_serialization(payload_dict)
+    digest = seal_digest or content_digest(payload_dict)
+    if digest != content_digest(payload_dict):
+        raise SealImmutabilityError(
+            "seal_digest does not match canonical payload digest",
+            reason="digest_mismatch",
+        )
+    if provenance_manifest is None:
+        provenance_manifest = TamperEvidentManifest(
+            manifest_id=f"seal-{run_id.strip()}",
+            artifacts=[
+                ContentAddressedArtifact(
+                    digest=digest,
+                    relpath=f"runs/{run_id.strip()}.json",
+                    media_type="application/json",
+                )
+            ],
+        ).seal()
+    prv002 = require_content_addressed_manifest(provenance_manifest)
+    return {
+        "PRV-001": prv001,
+        "PRV-002": prv002,
+        "qualified": False,
+    }
+
+
 def seal_run_payload(
     *,
     run_id: str,
     payload: Mapping[str, Any],
     sealed_at: datetime | None = None,
+    provenance_manifest: TamperEvidentManifest | Mapping[str, Any] | None = None,
+    require_prv_gates: bool = True,
 ) -> SealedRunRecord:
-    """Helper to build a sealed run record with content digest."""
-    frozen_payload = MappingProxyType(dict(payload))
-    digest = content_digest(dict(frozen_payload))
+    """Helper to build a sealed run record with content digest and PRV gates."""
+    payload_dict = dict(payload)
+    digest = content_digest(payload_dict)
+    gates: Mapping[str, Any] | None = None
+    if require_prv_gates:
+        gates = apply_seal_provenance_gates(
+            payload_dict,
+            run_id=run_id,
+            seal_digest=digest,
+            provenance_manifest=provenance_manifest,
+        )
+    frozen_payload = MappingProxyType(payload_dict)
     return SealedRunRecord(
         run_id=run_id,
         seal_digest=digest,
         sealed_at=sealed_at or datetime.now(timezone.utc),
         payload=frozen_payload,
+        provenance_gates=MappingProxyType(dict(gates)) if gates is not None else None,
     )

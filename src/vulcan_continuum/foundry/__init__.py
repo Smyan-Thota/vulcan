@@ -85,6 +85,15 @@ from vulcan_continuum.foundry.prevalence import (
     load_foundry_prevalence,
     prevalence_matches_vignettes,
 )
+from vulcan_continuum.foundry.production_review import (
+    BNM010_REQUIREMENT_ID,
+    ProductionDerivationReview,
+    ProductionReviewError,
+    ReviewDimension,
+    refuse_production_case_without_review,
+    require_production_derivation_review,
+    require_production_review_batch,
+)
 from vulcan_continuum.foundry.task_origin import (
     BNM003_REQUIREMENT_ID,
     TaskOriginError,
@@ -114,6 +123,7 @@ __all__ = [
     "BNM007_REQUIREMENT_ID",
     "BNM008_REQUIREMENT_ID",
     "BNM009_REQUIREMENT_ID",
+    "BNM010_REQUIREMENT_ID",
     "AccessPolicy",
     "AccessPolicyRegistry",
     "AccessSetKind",
@@ -149,6 +159,8 @@ __all__ = [
     "OutcomeExpectation",
     "PopulationClass",
     "PrevalenceError",
+    "ProductionDerivationReview",
+    "ProductionReviewError",
     "REQUIRED_ACCESS_SET_KINDS",
     "REQUIRED_BENCHMARK_TASK_FIELDS",
     "REQUIRED_FOUNDRY_VIGNETTE_FIELDS",
@@ -156,6 +168,7 @@ __all__ = [
     "REQUIRED_RECONSTRUCTION_CHECKS",
     "ReconstructionCheck",
     "ReconstructionResult",
+    "ReviewDimension",
     "SystemBoundary",
     "TaskAccessBinding",
     "TaskOriginError",
@@ -169,6 +182,7 @@ __all__ = [
     "refuse_cross_set_principal_collapse",
     "refuse_injection_label_in_evidence",
     "refuse_lossy_minimization",
+    "refuse_production_case_without_review",
     "refuse_retired_without_retirement_signal",
     "refuse_shared_access_policy",
     "refuse_task_access_set_mixing",
@@ -183,5 +197,7 @@ __all__ = [
     "require_metamorphic_relations",
     "require_multi_boundary_fault_injection",
     "require_preserving_minimization",
+    "require_production_derivation_review",
+    "require_production_review_batch",
     "require_separate_access_policies",
 ]

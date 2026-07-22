@@ -118,6 +118,12 @@ from vulcan_continuum.foundry.benchmark_task import (
     BenchmarkTask,
     require_benchmark_task_metadata,
 )
+from vulcan_continuum.foundry.production_review import (
+    BNM010_REQUIREMENT_ID,
+    ProductionDerivationReview,
+    refuse_production_case_without_review,
+    require_production_derivation_review,
+)
 
 
 class ContinuumExperimentError(ValueError):
@@ -164,6 +170,9 @@ class ContinuumExperiment:
     )
     requested_claim_strength: ClaimStrength | str | None = None
     emergency_exception_id: str | None = None
+    production_reviews: Mapping[str, ProductionDerivationReview | Mapping[str, Any]] = (
+        field(default_factory=dict)
+    )
     _outcomes_inspected: bool = field(default=False, repr=False)
     _registered_gates: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -188,6 +197,8 @@ class ContinuumExperiment:
             BNM001_REQUIREMENT_ID: bnm_payload["bnm001"],
             BNM002_REQUIREMENT_ID: bnm_payload["bnm002"],
         }
+        if "bnm010" in bnm_payload:
+            self._registered_gates[BNM010_REQUIREMENT_ID] = bnm_payload["bnm010"]
         return {
             "experiment_id": reg.experiment_id,
             "registered": True,
@@ -235,6 +246,8 @@ class ContinuumExperiment:
                 BNM002_REQUIREMENT_ID: bnm_payload["bnm002"],
             },
         }
+        if "bnm010" in bnm_payload:
+            report["gates"][BNM010_REQUIREMENT_ID] = bnm_payload["bnm010"]
 
         fixture_payload = self.apply_fixture_independence()
         report["gates"][EVL005_REQUIREMENT_ID] = fixture_payload
@@ -449,7 +462,8 @@ class ContinuumExperiment:
                 )
             claimed = next(iter(kinds))
         refuse_task_access_set_mixing(bindings, claimed_set=claimed)
-        return {
+        bnm010_payload = self._require_production_derivation_reviews(task_payloads)
+        result: dict[str, Any] = {
             "bnm001": {
                 "requirement_id": BNM001_REQUIREMENT_ID,
                 "task_count": len(task_payloads),
@@ -464,6 +478,38 @@ class ContinuumExperiment:
                     {"task_id": b.task_id, "set_kind": b.set_kind.value} for b in bindings
                 ],
             },
+        }
+        if bnm010_payload is not None:
+            result["bnm010"] = bnm010_payload
+        return result
+
+    def _require_production_derivation_reviews(
+        self,
+        task_payloads: list[dict[str, Any]],
+    ) -> dict[str, Any] | None:
+        """BNM-010: production-derived tasks require privacy/consent/license review."""
+        production_tasks = [
+            t
+            for t in task_payloads
+            if str(t.get("derivation_origin", "")).strip().lower()
+            in {"production", "production_derived"}
+        ]
+        if not production_tasks:
+            return None
+        reviews: list[dict[str, Any]] = []
+        for task in production_tasks:
+            case_id = str(task.get("task_id", ""))
+            review = self.production_reviews.get(case_id)
+            refuse_production_case_without_review(
+                origin_kind=str(task.get("derivation_origin", "")),
+                review=review,
+            )
+            reviews.append(require_production_derivation_review(review))
+        return {
+            "requirement_id": BNM010_REQUIREMENT_ID,
+            "production_task_count": len(production_tasks),
+            "reviews": reviews,
+            "qualified": False,
         }
 
     def _require_outcomes_inspected(self) -> None:
