@@ -111,10 +111,10 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPR-008 | unimplemented | — | — | — | — | — | — | — |
 | RPR-009 | unimplemented | — | — | — | — | — | — | — |
 | RPR-010 | implemented_unqualified | — | — | — | — | — | — | — |
-| RPR-011 | unimplemented | — | — | — | — | — | — | — |
-| RPR-012 | unimplemented | — | — | — | — | — | — | — |
-| RPR-013 | unimplemented | — | — | — | — | — | — | — |
-| RPR-014 | unimplemented | — | — | — | — | — | — | — |
+| RPR-011 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPR-012 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPR-013 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPR-014 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | ExactReplayEngine captured-only | — | — | — | — |
 | RPL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | fail if captured inputs absent | — | — | — | — |
 | RPL-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | SemanticReplay frozen nondeterministic | — | — | — | — |

@@ -20,7 +20,18 @@ from vulcan_continuum.adapters.claim_bridge import (
 )
 from vulcan_continuum.adapters.errors import AdapterClaimBridgeError
 from vulcan_continuum.adapters.mode import AdapterMode
-from vulcan_continuum.claims import label_legacy_fixture_evidence
+from vulcan_continuum.claims import (
+    aggregate_baseline_claim_surface,
+    label_legacy_fixture_evidence,
+    refuse_observer_effect_in_untreated_claims,
+)
+from vulcan_continuum.evidence.observer_effect import (
+    EVD013_REQUIREMENT_ID,
+    InstrumentationArmKind,
+    ObserverEffectArmResult,
+    ObserverEffectError,
+    refuse_mixing_observer_effect_into_baseline,
+)
 from vulcan_continuum.evidence.qualified_api import (
     EVD014_REQUIREMENT_ID,
     QualifiedEvidenceError,
@@ -184,6 +195,45 @@ def validate_continuum_claim_emission(
         raise ContinuumReportCardError(str(exc)) from exc
 
 
+def refuse_observer_effect_mixing_in_report(
+    *,
+    claim_population: str,
+    observer_effect_arm_results: Sequence[
+        ObserverEffectArmResult | Mapping[str, Any]
+    ],
+    claim_arm_kind: InstrumentationArmKind | str | None = None,
+) -> None:
+    """EVD-013: refuse observer-effect rows in untreated baseline report surfaces."""
+    refuse_mixing_observer_effect_into_baseline(
+        results=observer_effect_arm_results,
+        claim_population=claim_population,
+        claim_arm_kind=claim_arm_kind,
+    )
+
+
+def build_claim_aggregation_report(
+    *,
+    claim: Mapping[str, Any],
+    observer_effect_arm_results: Sequence[
+        ObserverEffectArmResult | Mapping[str, Any]
+    ] = (),
+    claim_arm_kind: InstrumentationArmKind | str | None = None,
+    trial_ids: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Build a claim aggregation report with EVD-013 baseline mixing refusal."""
+    aggregation = aggregate_baseline_claim_surface(
+        claim=claim,
+        arm_results=observer_effect_arm_results,
+        claim_arm_kind=claim_arm_kind,
+        trial_ids=trial_ids,
+    )
+    return {
+        "schema": "vulcan_continuum.claim_aggregation_report.v1",
+        "aggregation": aggregation,
+        "requirement_ids": [EVD013_REQUIREMENT_ID],
+    }
+
+
 def build_trial_report_card(
     *,
     trial_id: str,
@@ -197,8 +247,35 @@ def build_trial_report_card(
     qualified_evidence: QualifiedEvidenceView | Mapping[str, Any] | None = None,
     evidence_complete: bool | None = None,
     capture_gaps: Mapping[str, str] | None = None,
+    claim_population: str | None = None,
+    claim_arm_kind: InstrumentationArmKind | str | None = None,
+    observer_effect_arm_results: Sequence[
+        ObserverEffectArmResult | Mapping[str, Any]
+    ] = (),
+    baseline_claims: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Build a structured Continuum trial report card with prominent ADAPTER_MODE."""
+    if observer_effect_arm_results:
+        population = claim_population or (
+            str(episode.get("population", "")) if episode else ""
+        )
+        if population or claim_arm_kind is not None:
+            try:
+                refuse_observer_effect_mixing_in_report(
+                    claim_population=population or "untreated_baseline",
+                    observer_effect_arm_results=observer_effect_arm_results,
+                    claim_arm_kind=claim_arm_kind,
+                )
+            except ObserverEffectError as exc:
+                raise ContinuumReportCardError(str(exc)) from exc
+        if baseline_claims:
+            try:
+                refuse_observer_effect_in_untreated_claims(
+                    claims=baseline_claims,
+                    arm_results=observer_effect_arm_results,
+                )
+            except ObserverEffectError as exc:
+                raise ContinuumReportCardError(str(exc)) from exc
     refuse_missing_or_unknown_adapter_mode(trial_result_cards)
     refuse_invented_success_from_incomplete_evidence(
         binary_label=binary_label,
@@ -224,9 +301,22 @@ def build_trial_report_card(
             "CLM-001": "claims must be registered before external display",
             "CLM-004": "binary PASS requires predicates and evidence links",
             "CLM-010": "legacy fixture evidence is not live-agent effectiveness",
+            "EVD-013": "observer-effect arms must not mix into untreated baseline",
             "EVD-014": "report generators must not infer missing success states",
         },
     }
+
+    if observer_effect_arm_results:
+        card["observer_effect_arm_results"] = [
+            r.model_dump(mode="json")
+            if isinstance(r, ObserverEffectArmResult)
+            else dict(r)
+            for r in observer_effect_arm_results
+        ]
+        req_ids = list(card.get("requirement_ids", []))
+        if EVD013_REQUIREMENT_ID not in req_ids:
+            req_ids.append(EVD013_REQUIREMENT_ID)
+        card["requirement_ids"] = req_ids
 
     if qualified_evidence is not None:
         if isinstance(qualified_evidence, QualifiedEvidenceView):

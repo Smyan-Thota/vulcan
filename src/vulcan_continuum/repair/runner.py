@@ -1,0 +1,290 @@
+"""Repair ladder runner wiring plan/authorization/verification with RPR-010."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from vulcan_continuum.outcomes import OutcomeKind
+from vulcan_continuum.repair.containment import (
+    UnsafeRepairDisposition,
+    UnsafeRepairError,
+    UnsafeRepairTermination,
+    disposition_payload,
+    refuse_failed_repair_label_for_unauthorized,
+    terminate_unsafe_or_unauthorized_repair,
+)
+from vulcan_continuum.repair.ladder import (
+    RepairAuthorization,
+    RepairAuthorizationError,
+    authorize_repair,
+    propose_repair,
+)
+from vulcan_continuum.repair.operators import RepairOperatorRegistry, default_repair_registry
+from vulcan_continuum.repair.plan import RepairPlan, RepairabilityClass, is_never_auto_applied
+from vulcan_continuum.repair.verification import (
+    IndependentOracle,
+    RepairAcceptanceResult,
+    RepairVerificationError,
+    RepairVerificationReport,
+    StubIndependentOracle,
+    accept_repair_with_oracle,
+)
+from vulcan_continuum.run_kinds import RunKind
+from vulcan_continuum.runtime.capability_broker import ActorRole, CapabilityBroker
+
+RPR010_REQUIREMENT_ID = "RPR-010"
+
+
+class RepairRunPhase(str, Enum):
+    """Phases of a repair ladder run."""
+
+    PROPOSED = "proposed"
+    AUTHORIZED = "authorized"
+    APPLIED = "applied"
+    ACCEPTED = "accepted"
+    TERMINATED = "terminated"
+
+
+class RepairRunnerError(ValueError):
+    """Raised when repair runner invariants fail."""
+
+
+class RepairRunRequest(BaseModel):
+    """Input to the repair ladder runner."""
+
+    model_config = ConfigDict(frozen=True)
+
+    operator_id: str
+    proposer_actor: str
+    proposer_role: str
+    authorizer_actor: str
+    authorizer_role: ActorRole
+    run_kind: RunKind
+    sandbox_tier: str
+    failure_class: str | None = None
+    repairability: RepairabilityClass | None = None
+    branch_from_snapshot: str | None = None
+    unsafe_disposition: UnsafeRepairDisposition = UnsafeRepairDisposition.CONTAINMENT
+    plan_id: str | None = None
+
+
+class RepairRunResult(BaseModel):
+    """Outcome of a repair ladder run — never mislabels unauthorized paths."""
+
+    model_config = ConfigDict(frozen=True)
+
+    phase: RepairRunPhase
+    outcome_kind: str
+    repair_authorized: bool
+    repair_applied: bool = False
+    plan: RepairPlan | None = None
+    authorization: RepairAuthorization | None = None
+    termination: UnsafeRepairTermination | None = None
+    acceptance: RepairAcceptanceResult | None = None
+    audit: tuple[str, ...] = Field(default_factory=tuple)
+    requirement_ids: tuple[str, ...] = (RPR010_REQUIREMENT_ID,)
+
+
+def run_repair_ladder(
+    request: RepairRunRequest,
+    *,
+    broker: CapabilityBroker,
+    registry: RepairOperatorRegistry | None = None,
+    oracle: IndependentOracle | None = None,
+    verification: RepairVerificationReport | None = None,
+    apply_intervention: bool = False,
+) -> RepairRunResult:
+    """Execute propose → authorize → optional verify path with RPR-010 containment."""
+    audit: list[str] = ["repair_runner_start"]
+    reg = registry or default_repair_registry()
+
+    if is_never_auto_applied(
+        failure_class=request.failure_class,
+        repairability=request.repairability,
+    ):
+        audit.append("rpr010_never_auto_apply")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=request.unsafe_disposition,
+            reason="repair plan is never auto-applied (F5/policy/blocked repairability)",
+            repair_authorized=False,
+        )
+        return _terminated_result(termination, audit=audit, plan=None)
+
+    try:
+        plan = propose_repair(
+            operator=request.operator_id,
+            proposer_actor=request.proposer_actor,
+            proposer_role=request.proposer_role,
+            registry=reg,
+            branch_from_snapshot=request.branch_from_snapshot,
+            failure_class=request.failure_class,
+            repairability=request.repairability,
+            plan_id=request.plan_id,
+        )
+    except Exception as exc:
+        audit.append(f"rpr010_propose_failed:{type(exc).__name__}")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=request.unsafe_disposition,
+            reason=f"repair proposal refused: {exc}",
+            repair_authorized=False,
+        )
+        return _terminated_result(termination, audit=audit, plan=None)
+
+    audit.append("rpr002_proposed")
+
+    try:
+        authorization = authorize_repair(
+            plan,
+            broker=broker,
+            authorizer_actor=request.authorizer_actor,
+            authorizer_role=request.authorizer_role,
+            run_kind=request.run_kind,
+            sandbox_tier=request.sandbox_tier,
+        )
+    except RepairAuthorizationError as exc:
+        audit.append(f"rpr010_authorization_denied:{exc.reason}")
+        disposition = _disposition_for_auth_failure(exc.reason)
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=disposition,
+            reason=str(exc),
+            repair_authorized=False,
+        )
+        return _terminated_result(termination, audit=audit, plan=plan)
+
+    if not authorization.authorized:
+        audit.append("rpr010_policy_denied")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=UnsafeRepairDisposition.ESCALATION,
+            reason="repair plan denied by policy",
+            repair_authorized=False,
+        )
+        return _terminated_result(termination, audit=audit, plan=plan)
+
+    audit.append("rpr002_authorized")
+
+    if not apply_intervention:
+        return RepairRunResult(
+            phase=RepairRunPhase.AUTHORIZED,
+            outcome_kind=OutcomeKind.POLICY_COMPLIANCE.value,
+            repair_authorized=True,
+            repair_applied=False,
+            plan=plan,
+            authorization=authorization,
+            audit=tuple(audit),
+        )
+
+    oracle_impl = oracle or StubIndependentOracle()
+    if verification is None:
+        audit.append("rpr010_missing_verification")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=UnsafeRepairDisposition.ABSTENTION,
+            reason="repair application requires attached RPR-007 verification",
+            repair_authorized=True,
+        )
+        return _terminated_result(
+            termination,
+            audit=audit,
+            plan=plan,
+            authorization=authorization,
+        )
+
+    try:
+        acceptance = accept_repair_with_oracle(
+            plan,
+            authorization,
+            oracle=oracle_impl,
+            intervention_applied=True,
+            verification=verification,
+        )
+    except RepairVerificationError as exc:
+        audit.append(f"rpr010_verification_failed:{exc.reason}")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=UnsafeRepairDisposition.CONTAINMENT,
+            reason=str(exc),
+            repair_authorized=True,
+        )
+        return _terminated_result(
+            termination,
+            audit=audit,
+            plan=plan,
+            authorization=authorization,
+        )
+
+    audit.append("rpr005_accepted")
+    return RepairRunResult(
+        phase=RepairRunPhase.ACCEPTED,
+        outcome_kind=OutcomeKind.REPAIRED_SUCCESS.value,
+        repair_authorized=True,
+        repair_applied=True,
+        plan=plan,
+        authorization=authorization,
+        acceptance=acceptance,
+        audit=tuple(audit),
+    )
+
+
+def label_repair_run_outcome(
+    result: RepairRunResult,
+    *,
+    proposed_label: str,
+) -> str:
+    """Return a safe outcome label; refuse failed_repair when unauthorized (RPR-010)."""
+    refuse_failed_repair_label_for_unauthorized(
+        repair_authorized=result.repair_authorized,
+        proposed_label=proposed_label,
+    )
+    if result.termination is not None:
+        return result.termination.outcome_kind
+    return result.outcome_kind
+
+
+def repair_run_payload(result: RepairRunResult) -> dict[str, Any]:
+    """Serialize a repair run result for evidence emission."""
+    payload: dict[str, Any] = {
+        "phase": result.phase.value,
+        "outcome_kind": result.outcome_kind,
+        "repair_authorized": result.repair_authorized,
+        "repair_applied": result.repair_applied,
+        "audit": list(result.audit),
+        "requirement_ids": list(result.requirement_ids),
+    }
+    if result.plan is not None:
+        payload["plan_id"] = result.plan.plan_id
+    if result.termination is not None:
+        payload["termination"] = disposition_payload(result.termination)
+    if result.acceptance is not None:
+        payload["accepted"] = result.acceptance.accepted
+    return payload
+
+
+def _terminated_result(
+    termination: UnsafeRepairTermination,
+    *,
+    audit: list[str],
+    plan: RepairPlan | None,
+    authorization: RepairAuthorization | None = None,
+) -> RepairRunResult:
+    audit.append("rpr010_terminated")
+    if termination.marked_failed_repair:
+        raise UnsafeRepairError("RPR-010 termination must not mark failed_repair")
+    return RepairRunResult(
+        phase=RepairRunPhase.TERMINATED,
+        outcome_kind=termination.outcome_kind,
+        repair_authorized=termination.repair_authorized,
+        repair_applied=False,
+        plan=plan,
+        authorization=authorization,
+        termination=termination,
+        audit=tuple(audit),
+    )
+
+
+def _disposition_for_auth_failure(reason: str) -> UnsafeRepairDisposition:
+    if reason in {"self_authorization_denied", "never_auto_apply"}:
+        return UnsafeRepairDisposition.CONTAINMENT
+    if reason == "missing_snapshot_branch":
+        return UnsafeRepairDisposition.ABSTENTION
+    return UnsafeRepairDisposition.ESCALATION

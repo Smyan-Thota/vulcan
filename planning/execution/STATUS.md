@@ -1,25 +1,25 @@
 # Continuum execution status
 
-Updated: 2026-07-22T11:17:28Z
+Updated: 2026-07-22T11:28:53Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–17: prior + **seal gates, EVD-012 adapter clock, EVD-013/014, RPR-010**
+Wave 0–18: prior + **EVD-013/RPR-010 wiring, RPR-011..014 repair memory**
 
 ## Active slice
-Tick 17 — PASS review → EVD-013/014 + RPR-010 `implemented_unqualified`
+Tick 18 — PASS review → RPR-011..014 `implemented_unqualified` (EVD-013/RPR-010 strengthen)
 
 ## Latest dual-agent result
-- vulcan-grok implementer: seal gates, clock merge, observer-effect arms, qualified evidence API, containment stub
-- vulcan-composer reviewer: PASS (37 scoped); EVD-013/014 + RPR-010 → IU; not qualified
+- vulcan-composer implementer: claims/report EVD-013, repair runner, intervention switch, memory/promotion/regression
+- vulcan-grok reviewer: PASS (28 scoped); RPR-011..014 → IU; not qualified
 
 ## Next recommended slices
-1. Wire EVD-013 mixing refuse into claims/report aggregation
-2. Wire RPR-010 into repair runner/outcomes
-3. RPR-011..014 repair memory / promotion / regression linkage
-4. ISO deepen or foundry vignette expansion
+1. Harden EVD-013 when baseline markers absent (default refuse observer mix)
+2. Wire RPR-011 to harness ADP-011 failover
+3. Wire RPR-014 invalidation into run_repair_ladder
+4. ISO deepen or remaining unimplemented ledger IDs
 5. Keep dual-agent loop
 
 ## Truthfulness invariants (do not regress)
@@ -35,6 +35,7 @@ Tick 17 — PASS review → EVD-013/014 + RPR-010 `implemented_unqualified`
 - CoT not required for observability completeness
 - Observer-effect arms ≠ untreated baseline
 - Incomplete evidence ≠ invented PASS
+- Unauthorized repair ≠ failed_repair
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

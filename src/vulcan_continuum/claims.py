@@ -6,11 +6,17 @@ import json
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from vulcan_continuum.canonical import canonical_json, content_digest
+from vulcan_continuum.evidence.observer_effect import (
+    EVD013_REQUIREMENT_ID,
+    InstrumentationArmKind,
+    ObserverEffectArmResult,
+    refuse_mixing_observer_effect_into_baseline,
+)
 
 CLAIM_REGISTRY_SCHEMA = "vulcan_continuum.claim_registry.v1"
 DEFAULT_CLAIMS_DIR = Path("artifacts/continuum/claims")
@@ -356,3 +362,73 @@ def label_legacy_fixture_evidence(
     if fixture_id is not None:
         labeled["fixture_id"] = fixture_id
     return labeled
+
+
+def _claim_population(claim: Claim | Mapping[str, Any]) -> str:
+    if isinstance(claim, Claim):
+        return claim.population
+    return str(claim.get("population", ""))
+
+
+def aggregate_baseline_claim_surface(
+    *,
+    claim: Claim | Mapping[str, Any],
+    arm_results: Sequence[ObserverEffectArmResult | Mapping[str, Any]],
+    claim_arm_kind: InstrumentationArmKind | str | None = None,
+    trial_ids: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Aggregate untreated baseline claim surfaces with EVD-013 mixing refusal.
+
+    Observer-effect arm rows MUST NOT appear in untreated baseline claim
+    surfaces. Fails closed when mixing is detected.
+    """
+    population = _claim_population(claim)
+    refuse_mixing_observer_effect_into_baseline(
+        results=arm_results,
+        claim_population=population,
+        claim_arm_kind=claim_arm_kind,
+    )
+    claim_id = claim.claim_id if isinstance(claim, Claim) else str(claim.get("claim_id", ""))
+    version = claim.version if isinstance(claim, Claim) else str(claim.get("version", ""))
+    aggregated_trial_ids: list[str] = list(trial_ids)
+    for raw in arm_results:
+        if isinstance(raw, ObserverEffectArmResult):
+            aggregated_trial_ids.extend(raw.trial_ids)
+        elif isinstance(raw, Mapping):
+            ids = raw.get("trial_ids")
+            if isinstance(ids, list):
+                aggregated_trial_ids.extend(str(t) for t in ids)
+    return {
+        "schema": "vulcan_continuum.claim_aggregation.v1",
+        "claim_id": claim_id,
+        "claim_version": version,
+        "claim_population": population,
+        "claim_arm_kind": (
+            claim_arm_kind.value
+            if isinstance(claim_arm_kind, InstrumentationArmKind)
+            else claim_arm_kind
+        ),
+        "trial_ids": sorted(set(aggregated_trial_ids)),
+        "arm_result_count": len(arm_results),
+        "requirement_ids": [EVD013_REQUIREMENT_ID],
+    }
+
+
+def refuse_observer_effect_in_untreated_claims(
+    *,
+    claims: Sequence[Claim | Mapping[str, Any]],
+    arm_results: Sequence[ObserverEffectArmResult | Mapping[str, Any]],
+) -> None:
+    """Fail closed when any untreated/baseline claim would include observer-effect rows."""
+    for claim in claims:
+        population = _claim_population(claim)
+        arm_kind = (
+            claim.get("claim_arm_kind")
+            if isinstance(claim, Mapping)
+            else None
+        )
+        refuse_mixing_observer_effect_into_baseline(
+            results=arm_results,
+            claim_population=population,
+            claim_arm_kind=arm_kind,
+        )
