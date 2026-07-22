@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from vulcan_continuum.evidence.bundle import (
     BundleManifest,
@@ -16,6 +16,10 @@ from vulcan_continuum.evidence.bundle import (
 from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
 from vulcan_continuum.evidence.signing import SignatureStatus
+from vulcan_continuum.harness.adapter_bridge import (
+    interaction_to_trial_result_card,
+    replay_result_to_trial_cards,
+)
 from vulcan_continuum.outcomes import OutcomeKind
 from vulcan_continuum.run_kinds import RunKind
 from vulcan_continuum.runtime.attestation import ActorRoleAttestation
@@ -45,6 +49,19 @@ from vulcan_continuum.runtime.network import (
     NetworkDestination,
 )
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
+
+from vulcan_continuum.adapters.metadata import extract_provider_metadata
+from vulcan_continuum.adapters.session import (
+    ExactReplayAdapterHandle,
+    LiveAdapterSession,
+    RecordedAdapterSession,
+    TrialInteractionResult,
+)
+from vulcan_continuum.replay.exact import (
+    CAPTURED_RESPONSE_EVENT_TYPE,
+    ExactReplayEngine,
+    ExactReplayResult,
+)
 
 
 class TrialHarnessState(str, Enum):
@@ -118,6 +135,13 @@ class ContinuumTrialHarness:
     policy_receipts: list[PolicyReceipt] = field(default_factory=list)
     _registered_run_kind: RunKind | None = field(default=None, repr=False)
     _cancellation_bound_ms: int = 100
+    _adapter_session: LiveAdapterSession | RecordedAdapterSession | None = field(
+        default=None, repr=False
+    )
+    _exact_replay_handle: ExactReplayAdapterHandle | None = field(default=None, repr=False)
+    _interaction_results: list[TrialInteractionResult] = field(default_factory=list, repr=False)
+    _trial_result_cards: list[dict[str, Any]] = field(default_factory=list, repr=False)
+    _capture_sequence_no: int = field(default=0, repr=False)
 
     @property
     def trial_id(self) -> str:
@@ -130,6 +154,180 @@ class ContinuumTrialHarness:
     @property
     def is_terminal(self) -> bool:
         return self.state in _TERMINAL_STATES
+
+    @property
+    def adapter_session(self) -> LiveAdapterSession | RecordedAdapterSession | None:
+        return self._adapter_session
+
+    @property
+    def interaction_results(self) -> tuple[TrialInteractionResult, ...]:
+        return tuple(self._interaction_results)
+
+    @property
+    def trial_result_cards(self) -> tuple[dict[str, Any], ...]:
+        """Trial-level result surface with ADAPTER_MODE on every interaction (ADP-003)."""
+        return tuple(self._trial_result_cards)
+
+    def bind_adapter_session(
+        self, session: LiveAdapterSession | RecordedAdapterSession
+    ) -> None:
+        """Bind an adapter session for this trial; records binding in evidence."""
+        if self._exact_replay_handle is not None:
+            raise TrialHarnessError(
+                "cannot rebind adapter session during exact replay (ADP-006)"
+            )
+        self._adapter_session = session
+        self._append_event(
+            event_type="adapter.session.bound",
+            actor="harness.adapter",
+            payload={
+                "session_id": session.session_id,
+                "ADAPTER_MODE": session.mode.value,
+                "mode_label": session.mode_label,
+            },
+        )
+
+    def invoke_adapter(
+        self,
+        request: Mapping[str, Any] | None = None,
+        *,
+        fixture_name: str | None = None,
+        auto_capture: bool = False,
+    ) -> TrialInteractionResult:
+        """Invoke the bound adapter session and surface ADAPTER_MODE on the trial result."""
+        self._assert_running()
+        self._assert_kill_not_engaged()
+        self._assert_not_cancelled(target=CancellationTarget.PROVIDERS)
+        session = self._adapter_session
+        if session is None:
+            raise TrialHarnessError("adapter session is not bound")
+
+        if isinstance(session, LiveAdapterSession):
+            if request is None:
+                raise TrialHarnessError("live adapter invoke requires request mapping")
+            result = session.invoke(request)
+        elif isinstance(session, RecordedAdapterSession):
+            if fixture_name is None:
+                raise TrialHarnessError(
+                    "recorded adapter invoke requires fixture_name"
+                )
+            result = session.invoke(fixture_name=fixture_name)
+        else:
+            raise TrialHarnessError(f"unsupported adapter session type: {type(session)!r}")
+
+        self._record_interaction_result(result)
+        if (
+            auto_capture
+            and result.payload is not None
+            and result.mode.value == "live"
+        ):
+            provider = str(result.payload.get("provider", "unknown"))
+            model = str(result.payload.get("model", "unknown"))
+            self.capture_provider_response(
+                provider=provider,
+                model=model,
+                response=result.payload,
+            )
+        return result
+
+    def capture_provider_response(
+        self,
+        *,
+        provider: str,
+        model: str,
+        response: Mapping[str, Any],
+        sequence_no: int | None = None,
+    ) -> int:
+        """Write a captured provider response into evidence for exact replay (RPL-001/002)."""
+        self._assert_running()
+        provider_norm = provider.strip()
+        model_norm = model.strip()
+        if not provider_norm or not model_norm:
+            raise TrialHarnessError("capture_provider_response requires provider and model")
+        if not isinstance(response, Mapping) or not response:
+            raise TrialHarnessError("capture_provider_response requires non-empty response")
+
+        seq = sequence_no if sequence_no is not None else self._next_capture_sequence_no()
+        meta = extract_provider_metadata(response)
+        payload: dict[str, Any] = {
+            "sequence_no": seq,
+            "provider": provider_norm,
+            "model": model_norm,
+            "response": dict(response),
+        }
+        payload.update(meta.to_dict())
+        self._append_event(
+            event_type=CAPTURED_RESPONSE_EVENT_TYPE,
+            actor="harness.adapter",
+            payload=payload,
+        )
+        return seq
+
+    def begin_exact_replay(self) -> ExactReplayAdapterHandle:
+        """Enter exact-replay mode via adapter handle; never opens provider transport (ADP-006)."""
+        self._assert_running()
+        session = self._adapter_session
+        if not isinstance(session, LiveAdapterSession):
+            raise TrialHarnessError(
+                "begin_exact_replay requires a bound LiveAdapterSession (ADP-006)"
+            )
+        if self._exact_replay_handle is not None:
+            return self._exact_replay_handle
+
+        handle = session.begin_exact_replay()
+        self._exact_replay_handle = handle
+        self._append_event(
+            event_type="adapter.exact_replay.begin",
+            actor="harness.adapter",
+            payload={
+                "ADAPTER_MODE": handle.mode.value,
+                "mode_label": f"ADAPTER_MODE={handle.mode.value}",
+                "session_id": session.session_id,
+            },
+        )
+        return handle
+
+    def run_exact_replay(
+        self,
+        engine: ExactReplayEngine | None = None,
+    ) -> ExactReplayResult:
+        """Re-emit captured provider responses from evidence; no new provider calls (RPL-001)."""
+        self._assert_running()
+        if self.evidence_log is None:
+            raise TrialHarnessError("evidence log is not initialized")
+
+        if self._exact_replay_handle is None:
+            self.begin_exact_replay()
+
+        replay_engine = engine or ExactReplayEngine()
+        result = replay_engine.replay(self.evidence_log)
+        replay_cards = replay_result_to_trial_cards(result)
+        self._trial_result_cards.extend(replay_cards)
+        self._append_event(
+            event_type="adapter.exact_replay.complete",
+            actor="harness.adapter",
+            payload={
+                "replay_mode": result.mode,
+                "captured_count": result.captured_count,
+                "ADAPTER_MODE": "replay_emulated",
+                "re_emitted_count": len(result.re_emitted),
+            },
+        )
+        return result
+
+    def _record_interaction_result(self, result: TrialInteractionResult) -> None:
+        self._interaction_results.append(result)
+        card = interaction_to_trial_result_card(result)
+        self._trial_result_cards.append(card)
+        self._append_event(
+            event_type="adapter.interaction",
+            actor="harness.adapter",
+            payload=card,
+        )
+
+    def _next_capture_sequence_no(self) -> int:
+        self._capture_sequence_no += 1
+        return self._capture_sequence_no
 
     @classmethod
     def register(

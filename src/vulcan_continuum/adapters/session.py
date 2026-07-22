@@ -143,6 +143,10 @@ class TrialInteractionResult:
     outcome_kind: OutcomeKind | None = None
     notes: tuple[str, ...] = ()
     audit: tuple[str, ...] = ()
+    provider_request_id: str | None = None
+    provider_response_id: str | None = None
+    timing_metadata: dict[str, Any] | None = None
+    usage_metadata: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "mode", require_adapter_mode(self.mode))
@@ -172,7 +176,57 @@ class TrialInteractionResult:
             "notes": list(self.notes),
             "audit": list(self.audit),
         }
+        if self.provider_request_id is not None:
+            card["provider_request_id"] = self.provider_request_id
+        if self.provider_response_id is not None:
+            card["provider_response_id"] = self.provider_response_id
+        if self.timing_metadata is not None:
+            card["timing_metadata"] = dict(self.timing_metadata)
+        if self.usage_metadata is not None:
+            card["usage_metadata"] = dict(self.usage_metadata)
         return card
+
+
+def _extract_provider_metadata(payload: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Extract ADP-007 metadata fields from a provider response payload."""
+    if payload is None:
+        return {}
+    out: dict[str, Any] = {}
+    request_id = payload.get("request_id") or payload.get("provider_request_id")
+    response_id = payload.get("response_id") or payload.get("provider_response_id")
+    timing = payload.get("timing") or payload.get("timing_metadata")
+    usage = payload.get("usage") or payload.get("usage_metadata")
+    if request_id:
+        out["provider_request_id"] = str(request_id)
+    if response_id:
+        out["provider_response_id"] = str(response_id)
+    if isinstance(timing, Mapping):
+        out["timing_metadata"] = dict(timing)
+    if isinstance(usage, Mapping):
+        out["usage_metadata"] = dict(usage)
+    return out
+
+
+def _enrich_interaction_with_metadata(
+    result: TrialInteractionResult,
+    payload: Mapping[str, Any] | None,
+) -> TrialInteractionResult:
+    meta = _extract_provider_metadata(payload)
+    if not meta:
+        return result
+    return TrialInteractionResult(
+        mode=result.mode,
+        status=result.status,
+        payload=result.payload,
+        failure_kind=result.failure_kind,
+        outcome_kind=result.outcome_kind,
+        notes=result.notes,
+        audit=result.audit,
+        provider_request_id=meta.get("provider_request_id"),
+        provider_response_id=meta.get("provider_response_id"),
+        timing_metadata=meta.get("timing_metadata"),
+        usage_metadata=meta.get("usage_metadata"),
+    )
 
 
 def _assert_not_fixture_payload(payload: Mapping[str, Any] | None, *, context: str) -> None:
@@ -277,13 +331,14 @@ class LiveAdapterSession:
                 "live failure/success path must not load fixtures (ADP-004)"
             )
         _assert_not_fixture_payload(payload, context="live invoke result")
-        return TrialInteractionResult(
+        result = TrialInteractionResult(
             mode=AdapterMode.LIVE,
             status=InteractionStatus.SUCCESS,
             payload=payload,
             notes=(self.mode_label,),
             audit=("live_invoke_ok",),
         )
+        return _enrich_interaction_with_metadata(result, payload)
 
     def _failed_from_transport(self, exc: ProviderTransportError) -> TrialInteractionResult:
         # Explicitly do not touch fixtures on failure (ADP-004/005).

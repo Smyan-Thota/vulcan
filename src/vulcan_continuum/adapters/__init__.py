@@ -11,6 +11,7 @@ from vulcan_continuum.adapters.errors import (
     AdapterError,
     AdapterIntegrityError,
     ExactReplayTransportError,
+    ProviderFailoverError,
 )
 from vulcan_continuum.adapters.manifest import (
     CAPABILITY_MANIFEST_SCHEMA,
@@ -29,6 +30,11 @@ from vulcan_continuum.adapters.manifest import (
     manifests_dir,
     parse_capability_manifest,
     validate_capability_manifest_payload,
+)
+from vulcan_continuum.adapters.metadata import (
+    ProviderMetadata,
+    enrich_interaction_with_metadata,
+    extract_provider_metadata,
 )
 from vulcan_continuum.adapters.mode import (
     AdapterMode,
@@ -70,13 +76,17 @@ __all__ = [
     "LiveAdapterSession",
     "ModelVersionVisibility",
     "ObservabilityCoverage",
+    "ProviderFailoverError",
+    "ProviderMetadata",
     "ProviderFailureKind",
     "ProviderTransportError",
     "RecordedAdapterSession",
     "ToolSemantics",
     "ToolVisibility",
     "TrialInteractionResult",
+    "enrich_interaction_with_metadata",
     "emit_continuum_binary_claim_from_episode",
+    "extract_provider_metadata",
     "example_manifest_path",
     "format_adapter_mode_label",
     "has_clm010_legacy_label",

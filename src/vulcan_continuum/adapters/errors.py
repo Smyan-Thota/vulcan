@@ -21,3 +21,7 @@ class ExactReplayTransportError(AdapterError):
 
 class AdapterClaimBridgeError(AdapterError):
     """Raised when Continuum CLAIM binary PASS lacks required CLM-010 legacy labeling."""
+
+
+class ProviderFailoverError(AdapterError):
+    """Raised when cross-provider failover would silently continue (ADP-011)."""

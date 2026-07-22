@@ -1,27 +1,26 @@
 # Continuum execution status
 
-Updated: 2026-07-22T09:15:38Z
+Updated: 2026-07-22T09:31:31Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–9 slices: measurement + evidence + runtime + foundry + diagnosis + repair + replay/counterfactual + **adapters/claim bridge**
+Wave 0–10: measurement + evidence + runtime + foundry + diagnosis + repair + replay + adapters + **harness↔adapter wiring**
 
 ## Active slice
-Adapters ADP-001..006 + CLM-010 claim bridge — PASS review → `implemented_unqualified`
+Harness adapter integration (ADP-003/006/007 + RPL-001 path) — PASS review
 
 ## Latest dual-agent result
-- vulcan-grok implementer: adapters + claim bridge
-- vulcan-composer reviewer: PASS (20/20); ADP-001..006 → implemented_unqualified; not qualified
-- Focus anti-patterns all fail-closed
+- vulcan-composer implementer: harness bind/invoke/capture + ExactReplayEngine path + ADP-007 metadata + ADP-011 planner stub
+- vulcan-grok reviewer: PASS (32 focused tests); ADP-007 → implemented_unqualified; ADP-011 stays unimplemented (planner-only)
 
 ## Next recommended slices
-1. Wire adapters into ContinuumTrialHarness + ExactReplayEngine
-2. SimulatedAdapterSession + registry enforcement
-3. Deeper RPR/EVD qualification gates
-4. More claim/report surfaces so legacy PASS never equals Continuum claim
-5. Keep dual-agent loop
+1. SimulatedAdapterSession + registry enforcement
+2. Wire ADP-011 into harness invoke/failover lifecycle
+3. Explicit live→exact-replay transport close/handoff helper
+4. Deeper RPR/EVD qualification gates
+5. Claim/report surfaces so legacy PASS ≠ Continuum claim
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
