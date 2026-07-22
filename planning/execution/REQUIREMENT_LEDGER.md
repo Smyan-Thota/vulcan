@@ -106,7 +106,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPR-003 | unimplemented | — | — | — | — | — | — | — |
 | RPR-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mutating requires snapshot branch | — | — | — | — |
 | RPR-005 | unimplemented | — | — | — | — | — | — | — |
-| RPR-006 | unimplemented | — | — | — | — | — | — | — |
+| RPR-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | uplift requires registered control | — | — | — | — |
 | RPR-007 | unimplemented | — | — | — | — | — | — | — |
 | RPR-008 | unimplemented | — | — | — | — | — | — | — |
 | RPR-009 | unimplemented | — | — | — | — | — | — | — |
@@ -115,15 +115,15 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPR-012 | unimplemented | — | — | — | — | — | — | — |
 | RPR-013 | unimplemented | — | — | — | — | — | — | — |
 | RPR-014 | unimplemented | — | — | — | — | — | — | — |
-| RPL-001 | unimplemented | — | — | — | — | — | — | — |
-| RPL-002 | unimplemented | — | — | — | — | — | — | — |
-| RPL-003 | unimplemented | — | — | — | — | — | — | — |
+| RPL-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | ExactReplayEngine captured-only | — | — | — | — |
+| RPL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | fail if captured inputs absent | — | — | — | — |
+| RPL-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | SemanticReplay frozen nondeterministic | — | — | — | — |
 | RPL-004 | unimplemented | — | — | — | — | — | — | — |
 | RPL-005 | unimplemented | — | — | — | — | — | — | — |
 | RPL-006 | unimplemented | — | — | — | — | — | — | — |
 | RPL-007 | unimplemented | — | — | — | — | — | — | — |
 | RPL-008 | unimplemented | — | — | — | — | — | — | — |
-| RPL-009 | unimplemented | — | — | — | — | — | — | — |
+| RPL-009 | implemented_unqualified | src/vulcan_continuum | tests/continuum | empty/truncated → EvidenceInvalid | — | — | — | — |
 | RPL-010 | unimplemented | — | — | — | — | — | — | — |
 | EVL-001 | unimplemented | — | — | — | — | — | — | — |
 | EVL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | five population classes + prevalence | — | — | — | — |

@@ -45,3 +45,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 ## 2026-07-22T08:46:24Z — Diagnosis + repair ladder stubs
 
 - DGN-004/006, RPR-001/002/004 implemented_unqualified. Local only.
+
+## 2026-07-22T09:01:25Z — Exact replay + counterfactual + leakage harden
+
+- RPL-001/002/003/009, RPR-006, DGN-006 residual. Local only.

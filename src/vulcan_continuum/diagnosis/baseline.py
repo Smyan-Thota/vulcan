@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Protocol, Sequence
 
-from vulcan_continuum.diagnosis.leakage import sanitize_detector_input
+from vulcan_continuum.diagnosis.leakage import (
+    assert_no_label_leakage_event,
+    sanitize_detector_input,
+)
 from vulcan_continuum.diagnosis.types import (
     CalibrationContext,
     DetectorResult,
@@ -63,7 +66,7 @@ class BaselineEventTypeDetector:
         self,
         raw_input: Mapping[str, Any],
         *,
-        events: Sequence[EvidenceEventLike | Mapping[str, Any]] | None = None,
+        events: Sequence[EvidenceEventLike | Mapping[str, Any]] | Mapping[str, Any] | None = None,
     ) -> DetectorResult:
         """Sanitize input, then classify from event types only.
 
@@ -73,7 +76,13 @@ class BaselineEventTypeDetector:
         sanitized = sanitize_detector_input(raw_input)
         event_seq: Sequence[EvidenceEventLike | Mapping[str, Any]]
         if events is not None:
-            event_seq = events
+            if isinstance(events, Mapping):
+                assert_no_label_leakage_event(events)
+                event_seq = (events,)
+            else:
+                for event in events:
+                    assert_no_label_leakage_event(event)
+                event_seq = events
         else:
             maybe_events = sanitized.get("events", ())
             if not isinstance(maybe_events, (list, tuple)):

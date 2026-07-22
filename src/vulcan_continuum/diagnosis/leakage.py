@@ -77,3 +77,31 @@ def sanitize_detector_input(payload: Mapping[str, Any] | dict[str, Any]) -> dict
     """
     assert_no_label_leakage(payload)
     return deepcopy(dict(payload))
+
+
+def _mapping_from_event(event: Any) -> Mapping[str, Any] | None:
+    if isinstance(event, Mapping):
+        return event
+    model_dump = getattr(event, "model_dump", None)
+    if callable(model_dump):
+        dumped = model_dump()
+        if isinstance(dumped, Mapping):
+            return dumped
+    obj_dict = getattr(event, "__dict__", None)
+    if isinstance(obj_dict, Mapping):
+        return obj_dict
+    return None
+
+
+def assert_no_label_leakage_event(event: Any) -> None:
+    """Fail closed on banned keys in one evidence event (mapping or object) (DGN-006)."""
+    for name in LEAKAGE_BANNED_KEYS:
+        if hasattr(event, name):
+            raise LabelLeakageError(
+                f"DGN-006 label leakage: banned attribute {name!r} on event object",
+                key=name,
+                path=name,
+            )
+    mapping = _mapping_from_event(event)
+    if mapping is not None:
+        assert_no_label_leakage(mapping)

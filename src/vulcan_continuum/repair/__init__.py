@@ -1,5 +1,12 @@
 """Repair package: operator ladder, plans, independent authorization (RPR-001/002/004)."""
 
+from vulcan_continuum.repair.counterfactual import (
+    CounterfactualPair,
+    CounterfactualPairError,
+    CounterfactualPairRegistry,
+    RepairOutcomeClaim,
+    accept_repair_outcome,
+)
 from vulcan_continuum.repair.ladder import (
     RepairAuthorization,
     RepairAuthorizationError,
@@ -31,6 +38,11 @@ from vulcan_continuum.repair.plan import (
 )
 
 __all__ = [
+    "CounterfactualPair",
+    "CounterfactualPairError",
+    "CounterfactualPairRegistry",
+    "RepairOutcomeClaim",
+    "accept_repair_outcome",
     "BOUNDED_PATCH",
     "NEVER_AUTO_APPLY_CLASSES",
     "NEVER_AUTO_APPLY_REPAIRABILITY",

@@ -139,3 +139,59 @@ def test_baseline_detector_rejects_leaking_input_before_inference() -> None:
                 ],
             }
         )
+
+
+def test_baseline_detector_rejects_leaking_events_kwarg() -> None:
+    detector = BaselineEventTypeDetector()
+    with pytest.raises(LabelLeakageError) as exc:
+        detector.detect(
+            {"events": []},
+            events=[
+                {
+                    "event_type": "tool_contract.violation",
+                    "content_digest": "f" * 64,
+                    "injected_label": "F1",
+                },
+            ],
+        )
+    assert exc.value.key == "injected_label"
+
+
+def test_baseline_detector_rejects_dict_events_kwarg_with_banned_key() -> None:
+    detector = BaselineEventTypeDetector()
+    with pytest.raises(LabelLeakageError) as exc:
+        detector.detect(
+            {"events": []},
+            events={
+                "event_type": "tool_contract.violation",
+                "content_digest": "g" * 64,
+                "injected_label": "F1",
+            },
+        )
+    assert exc.value.key == "injected_label"
+
+
+def test_baseline_detector_treats_mapping_events_kwarg_as_single_event() -> None:
+    detector = BaselineEventTypeDetector()
+    result = detector.detect(
+        {"events": []},
+        events={
+            "event_type": "tool_contract.violation",
+            "content_digest": "h" * 64,
+        },
+    )
+    assert result.abstained is False
+    assert "tool_contract" in result.class_distribution
+    assert len(result.evidence_span_ids) == 1
+
+
+def test_baseline_detector_rejects_object_event_with_injected_label_attr() -> None:
+    class EventWithLeakage:
+        event_type = "tool_contract.violation"
+        content_digest = "i" * 64
+        injected_label = "F1"
+
+    detector = BaselineEventTypeDetector()
+    with pytest.raises(LabelLeakageError) as exc:
+        detector.detect({"events": []}, events=[EventWithLeakage()])
+    assert exc.value.key == "injected_label"

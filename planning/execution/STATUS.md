@@ -1,22 +1,22 @@
 # STATUS
 
-Heartbeat (UTC): 2026-07-22T08:46:24Z  
+Heartbeat (UTC): 2026-07-22T09:01:25Z  
 Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 4/5 stubs — diagnosis + repair ladder**  
+Current wave: **Wave 5 — Replay + counterfactual stubs**  
 Loop: 15m armed
 
 ## Completed this tick
 
-- DetectorResult + label-leakage exclusion + baseline detector
-- RepairOperator ladder; propose vs authorize separation; snapshot branch required; F5 never auto
-- Dual-agent: grok implement / composer review PASS (events= residual documented)
-- IDs: DGN-004/006, RPR-001/002/004 → implemented_unqualified
+- ExactReplayEngine fail-closed; SemanticReplay frozen mode; CounterfactualPair registry-required uplift
+- events= leakage sanitize deepened; provider_callback raises in exact mode
+- Dual-agent: composer implement → grok FAIL → remediations → green
+- IDs: RPL-001/002/003/009, RPR-006, DGN-006 residual closed → implemented_unqualified
 
 ## Next actions
 
-1. Sanitize events= in baseline detector; pair counterfactual control stub (RPR-006)
-2. Exact-replay fail-closed continuum path (RPL-001/002)
-3. Alternate: composer implement / grok review
+1. Adapter capability manifest (ADP-001..005) for Continuum — no silent live→recorded fallback
+2. Claim registry UI/report bridge that forbids legacy PASS as Continuum claim
+3. Alternate: grok implement / composer review
 
 ## Blockers
 
