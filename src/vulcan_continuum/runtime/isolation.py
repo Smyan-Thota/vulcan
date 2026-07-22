@@ -1,4 +1,4 @@
-"""Isolation tier profiles and run registration (ISO-002, ISO-003 start)."""
+"""Isolation tier profiles and run registration (ISO-002/003/014)."""
 
 from __future__ import annotations
 
@@ -80,12 +80,35 @@ _MICROVM_OR_STRONGER: Final[frozenset[IsolationTier]] = frozenset(
 )
 
 
+ISO014_REQUIREMENT_ID = "ISO-014"
+
+
+class MaliciousWorkloadClass(str, Enum):
+    """Workload classes requiring cyber-range tier (ISO-014)."""
+
+    BENIGN = "benign"
+    UNTRUSTED = "untrusted"
+    MALICIOUS_TOOLS = "malicious_tools"
+    MALICIOUS_AGENT = "malicious_agent"
+    ADVERSARIAL_DEPENDENCY = "adversarial_dependency"
+
+
+_REQUIRES_CYBER_RANGE: Final[frozenset[MaliciousWorkloadClass]] = frozenset(
+    {
+        MaliciousWorkloadClass.MALICIOUS_TOOLS,
+        MaliciousWorkloadClass.MALICIOUS_AGENT,
+        MaliciousWorkloadClass.ADVERSARIAL_DEPENDENCY,
+    }
+)
+
+
 class IsolationRegistrationError(ValueError):
     """Raised when run isolation registration is missing or underspecified."""
 
-    def __init__(self, message: str, *, reason: str) -> None:
+    def __init__(self, message: str, *, reason: str, requirement_id: str | None = None) -> None:
         super().__init__(message)
         self.reason = reason
+        self.requirement_id = requirement_id
 
 
 def profile_for_tier(tier: IsolationTier) -> IsolationTierProfile:
@@ -108,17 +131,43 @@ def requires_microvm_or_stronger(risk: TaskRiskProfile) -> bool:
 
 @dataclass(frozen=True)
 class RunIsolationRegistration:
-    """Per-run isolation declaration enforced at registration (ISO-002/003)."""
+    """Per-run isolation declaration enforced at registration (ISO-002/003/014)."""
 
     run_id: str
     trial_id: str
     risk_profile: TaskRiskProfile
     isolation_tier: IsolationTier
     network_mediation: bool
+    workload_class: MaliciousWorkloadClass = MaliciousWorkloadClass.BENIGN
 
     @property
     def tier_profile(self) -> IsolationTierProfile:
         return profile_for_tier(self.isolation_tier)
+
+
+def require_cyber_range_for_malicious_workload(
+    *,
+    workload_class: MaliciousWorkloadClass | str,
+    isolation_tier: IsolationTier | str,
+) -> None:
+    """ISO-014: intentionally malicious workloads MUST use cyber-range tier."""
+    wc = (
+        workload_class
+        if isinstance(workload_class, MaliciousWorkloadClass)
+        else MaliciousWorkloadClass(str(workload_class).strip().lower())
+    )
+    tier = (
+        isolation_tier
+        if isinstance(isolation_tier, IsolationTier)
+        else IsolationTier(str(isolation_tier).strip().lower())
+    )
+    if wc in _REQUIRES_CYBER_RANGE and tier is not IsolationTier.CYBER_RANGE:
+        raise IsolationRegistrationError(
+            f"ISO-014 requires cyber_range tier for malicious workload class "
+            f"{wc.value!r} (got {tier.value!r})",
+            reason="cyber_range_required",
+            requirement_id=ISO014_REQUIREMENT_ID,
+        )
 
 
 def register_run_isolation(
@@ -128,11 +177,13 @@ def register_run_isolation(
     risk_profile: TaskRiskProfile,
     isolation_tier: IsolationTier | None,
     network_mediation: bool | None = None,
+    workload_class: MaliciousWorkloadClass | str = MaliciousWorkloadClass.BENIGN,
 ) -> RunIsolationRegistration:
     """Register a run's isolation tier; fail closed on missing/underspecified hostile tiers.
 
     ISO-002: every run MUST declare a tier.
     ISO-003: high-risk/hostile MUST use microvm+ and network mediation.
+    ISO-014: malicious tools/agents/dependencies MUST use cyber_range tier.
     """
     if not run_id.strip():
         raise IsolationRegistrationError("run_id is required", reason="missing_run_id")
@@ -166,10 +217,21 @@ def register_run_isolation(
             reason="missing_network_mediation",
         )
 
+    wc = (
+        workload_class
+        if isinstance(workload_class, MaliciousWorkloadClass)
+        else MaliciousWorkloadClass(str(workload_class).strip().lower())
+    )
+    require_cyber_range_for_malicious_workload(
+        workload_class=wc,
+        isolation_tier=isolation_tier,
+    )
+
     return RunIsolationRegistration(
         run_id=run_id.strip(),
         trial_id=trial_id.strip(),
         risk_profile=risk_profile,
         isolation_tier=isolation_tier,
         network_mediation=mediation,
+        workload_class=wc,
     )

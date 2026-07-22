@@ -56,15 +56,15 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ISO-003 | implemented_unqualified | src/vulcan_continuum/runtime/isolation.py | tests/continuum/test_runtime_wave2_slice2.py | hostile/high-risk require microvm+ + mediation | — | — | — | — |
 | ISO-004 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-005 | implemented_unqualified | — | — | — | — | — | — | — |
-| ISO-006 | unimplemented | — | — | — | — | — | — | — |
+| ISO-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-008 | implemented_unqualified | src/vulcan_continuum/runtime/network.py | tests/continuum/test_runtime_wave2_slice2.py | NetworkDefaultDeny allowlist; PolicyReceipt | — | — | — | — |
-| ISO-009 | unimplemented | — | — | — | — | — | — | — |
+| ISO-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | ISO-011 | implemented_unqualified | — | — | — | — | — | — | — |
-| ISO-012 | unimplemented | — | — | — | — | — | — | — |
-| ISO-013 | unimplemented | — | — | — | — | — | — | — |
-| ISO-014 | unimplemented | — | — | — | — | — | — | — |
+| ISO-012 | implemented_unqualified | — | — | — | — | — | — | — |
+| ISO-013 | implemented_unqualified | — | — | — | — | — | — | — |
+| ISO-014 | implemented_unqualified | — | — | — | — | — | — | — |
 | POL-001 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | evaluated model cannot self-auth | — | — | — | — |
 | POL-002 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | default-deny broker stub | — | — | — | — |
 | POL-003 | unimplemented | — | — | — | — | — | — | — |
@@ -108,8 +108,8 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPR-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | uplift requires registered control | — | — | — | — |
 | RPR-007 | implemented_unqualified | — | — | — | — | — | — | — |
-| RPR-008 | unimplemented | — | — | — | — | — | — | — |
-| RPR-009 | unimplemented | — | — | — | — | — | — | — |
+| RPR-008 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPR-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-012 | implemented_unqualified | — | — | — | — | — | — | — |
@@ -118,11 +118,11 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPL-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | ExactReplayEngine captured-only | — | — | — | — |
 | RPL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | fail if captured inputs absent | — | — | — | — |
 | RPL-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | SemanticReplay frozen nondeterministic | — | — | — | — |
-| RPL-004 | unimplemented | — | — | — | — | — | — | — |
+| RPL-004 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-005 | unimplemented | — | — | — | — | — | — | — |
 | RPL-006 | unimplemented | — | — | — | — | — | — | — |
 | RPL-007 | unimplemented | — | — | — | — | — | — | — |
-| RPL-008 | unimplemented | — | — | — | — | — | — | — |
+| RPL-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-009 | implemented_unqualified | src/vulcan_continuum | tests/continuum | empty/truncated → EvidenceInvalid | — | — | — | — |
 | RPL-010 | unimplemented | — | — | — | — | — | — | — |
 | EVL-001 | unimplemented | — | — | — | — | — | — | — |

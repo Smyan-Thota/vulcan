@@ -30,18 +30,20 @@ from vulcan_continuum.repair.memory import (
     link_regression_to_repair,
 )
 from vulcan_continuum.repair.operators import RepairOperatorRegistry, default_repair_registry
+from vulcan_continuum.repair.rollback import RollbackTestResult, RollbackTester
 from vulcan_continuum.repair.plan import RepairPlan, RepairabilityClass, is_never_auto_applied
 from vulcan_continuum.repair.verification import (
     IndependentOracle,
     RepairAcceptanceResult,
     RepairVerificationError,
     RepairVerificationReport,
-    StubIndependentOracle,
     accept_repair_with_oracle,
 )
 from vulcan_continuum.run_kinds import RunKind
 from vulcan_continuum.runtime.capability_broker import ActorRole, CapabilityBroker
 
+RPR008_REQUIREMENT_ID = "RPR-008"
+RPR009_REQUIREMENT_ID = "RPR-009"
 RPR010_REQUIREMENT_ID = "RPR-010"
 
 
@@ -106,6 +108,7 @@ def run_repair_ladder(
     verification: RepairVerificationReport | None = None,
     apply_intervention: bool = False,
     memory_store: RepairMemoryStore | None = None,
+    rollback_tester: RollbackTester | None = None,
 ) -> RepairRunResult:
     """Execute propose → authorize → optional verify path with RPR-010/014.
 
@@ -191,7 +194,17 @@ def run_repair_ladder(
             audit=tuple(audit),
         )
 
-    oracle_impl = oracle or StubIndependentOracle()
+    operator = reg.get(plan.operator_id)
+    rollback_result: RollbackTestResult | None = None
+    if rollback_tester is not None:
+        rollback_result = rollback_tester.test_rollback(
+            operator=operator,
+            plan=plan,
+        )
+        audit.append(f"rpr009_rollback_status:{rollback_result.status.value}")
+    elif operator.reversibility.value == "reversible":
+        audit.append("rpr009_missing_rollback_tester")
+
     if verification is None:
         audit.append("rpr010_missing_verification")
         termination = terminate_unsafe_or_unauthorized_repair(
@@ -214,6 +227,24 @@ def run_repair_ladder(
         audit=audit,
     )
 
+    # RPR-008: never default to a stub oracle that claims executed success.
+    if oracle is None:
+        audit.append("rpr008_missing_independent_oracle")
+        termination = terminate_unsafe_or_unauthorized_repair(
+            disposition=UnsafeRepairDisposition.ABSTENTION,
+            reason="repair application requires an independent oracle (RPR-008); "
+            "hard-coded stub success is refused",
+            repair_authorized=True,
+        )
+        return _terminated_result(
+            termination,
+            audit=audit,
+            plan=plan,
+            authorization=authorization,
+            regression=regression,
+        )
+    oracle_impl = oracle
+
     try:
         acceptance = accept_repair_with_oracle(
             plan,
@@ -221,6 +252,8 @@ def run_repair_ladder(
             oracle=oracle_impl,
             intervention_applied=True,
             verification=verification,
+            operator=operator,
+            rollback_result=rollback_result,
         )
     except RepairVerificationError as exc:
         audit.append(f"rpr010_verification_failed:{exc.reason}")
@@ -247,7 +280,9 @@ def run_repair_ladder(
         )
 
     audit.append("rpr005_accepted")
-    req_ids: list[str] = [RPR010_REQUIREMENT_ID]
+    req_ids: list[str] = [RPR010_REQUIREMENT_ID, RPR008_REQUIREMENT_ID]
+    if operator.reversibility.value == "reversible":
+        req_ids.append(RPR009_REQUIREMENT_ID)
     if regression is not None:
         req_ids.append(RPR014_REQUIREMENT_ID)
     return RepairRunResult(

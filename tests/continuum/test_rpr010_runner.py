@@ -7,8 +7,11 @@ import pytest
 from vulcan_continuum.outcomes import OutcomeKind
 from vulcan_continuum.repair import (
     BOUNDED_PATCH,
+    OracleExecutionStatus,
     RepairRunPhase,
     RepairRunRequest,
+    StubIndependentOracle,
+    StubRollbackTester,
     UnsafeRepairError,
     label_repair_run_outcome,
     run_repair_ladder,
@@ -150,6 +153,8 @@ def test_successful_apply_returns_repaired_success() -> None:
         broker=broker,
         apply_intervention=True,
         verification=verification,
+        oracle=StubIndependentOracle(execution_status=OracleExecutionStatus.EXECUTED),
+        rollback_tester=StubRollbackTester(passed=True),
     )
     assert result.phase is RepairRunPhase.ACCEPTED
     assert result.outcome_kind == OutcomeKind.REPAIRED_SUCCESS.value

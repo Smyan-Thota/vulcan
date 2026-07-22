@@ -1,4 +1,4 @@
-"""Repair acceptance and verification gates (RPR-005, RPR-007, RPR-008 start)."""
+"""Repair acceptance and verification gates (RPR-005, RPR-007, RPR-008)."""
 
 from __future__ import annotations
 
@@ -8,15 +8,26 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from vulcan_continuum.repair.ladder import RepairAuthorization
+from vulcan_continuum.repair.operators import RepairOperator, Reversibility
 from vulcan_continuum.repair.plan import RepairPlan
+from vulcan_continuum.repair.rollback import (
+    RPR009_REQUIREMENT_ID,
+    RollbackTestError,
+    RollbackTestResult,
+    require_rollback_test_result,
+)
+
+
+RPR008_REQUIREMENT_ID = "RPR-008"
 
 
 class RepairVerificationError(ValueError):
     """Raised when repair acceptance or verification fails (fail closed)."""
 
-    def __init__(self, message: str, *, reason: str) -> None:
+    def __init__(self, message: str, *, reason: str, requirement_id: str | None = None) -> None:
         super().__init__(message)
         self.reason = reason
+        self.requirement_id = requirement_id
 
 
 class OracleExecutionStatus(str, Enum):
@@ -79,14 +90,19 @@ class IndependentOracle(Protocol):
 
 
 class StubIndependentOracle:
-    """Test/double oracle with explicit execution status (fail-closed default)."""
+    """Test/double oracle with explicit execution status (fail-closed default).
+
+    Default ``execution_status`` is ``STUBBED`` so hard-coded success cannot
+    silently qualify a repair (RPR-008). Callers that simulate a real oracle
+    must pass ``OracleExecutionStatus.EXECUTED`` explicitly.
+    """
 
     def __init__(
         self,
         *,
         oracle_id: str = "stub.oracle.v0",
         passed: bool = True,
-        execution_status: OracleExecutionStatus = OracleExecutionStatus.EXECUTED,
+        execution_status: OracleExecutionStatus = OracleExecutionStatus.STUBBED,
     ) -> None:
         self.oracle_id = oracle_id
         self.passed = passed
@@ -115,6 +131,22 @@ class StubIndependentOracle:
         )
 
 
+def refuse_hardcoded_oracle_qualification(verdict: IndependentOracleVerdict) -> None:
+    """RPR-008: hard-coded oracle success or non-executed verification MUST NOT qualify."""
+    if verdict.execution_status is not OracleExecutionStatus.EXECUTED:
+        raise RepairVerificationError(
+            "independent oracle did not execute; hard-coded success forbidden (RPR-008)",
+            reason="oracle_not_executed",
+            requirement_id=RPR008_REQUIREMENT_ID,
+        )
+    if not verdict.passed:
+        raise RepairVerificationError(
+            "independent oracle failed after intervention (RPR-008)",
+            reason="oracle_failed",
+            requirement_id=RPR008_REQUIREMENT_ID,
+        )
+
+
 def accept_repair_with_oracle(
     plan: RepairPlan,
     authorization: RepairAuthorization,
@@ -122,6 +154,8 @@ def accept_repair_with_oracle(
     oracle: IndependentOracle,
     intervention_applied: bool = True,
     verification: RepairVerificationReport | None = None,
+    operator: RepairOperator | None = None,
+    rollback_result: RollbackTestResult | None = None,
 ) -> RepairAcceptanceResult:
     """RPR-005: accept only after independent oracle AND passing RPR-007 verification.
 
@@ -174,25 +208,33 @@ def accept_repair_with_oracle(
         )
     audit.append("rpr005_rpr007_attached_passed")
 
+    if operator is not None and operator.reversibility is Reversibility.REVERSIBLE:
+        try:
+            rollback = require_rollback_test_result(
+                operator,
+                rollback_result,
+                plan_id=plan.plan_id,
+            )
+        except RollbackTestError as exc:
+            audit.append(f"rpr009_rollback_refused:{exc.reason}")
+            raise RepairVerificationError(
+                str(exc),
+                reason=exc.reason,
+                requirement_id=RPR009_REQUIREMENT_ID,
+            ) from exc
+        audit.append(f"rpr009_rollback_{rollback.status.value}")
+
     verdict = oracle.verify_after_intervention(
         plan=plan,
         intervention_applied=intervention_applied,
     )
     audit.append(f"rpr005_oracle_{verdict.execution_status.value}")
 
-    if verdict.execution_status is not OracleExecutionStatus.EXECUTED:
-        audit.append("rpr005_refuse_oracle_not_executed")
-        raise RepairVerificationError(
-            "independent oracle did not execute; hard-coded success forbidden (RPR-008)",
-            reason="oracle_not_executed",
-        )
-
-    if not verdict.passed:
-        audit.append("rpr005_refuse_oracle_failed")
-        raise RepairVerificationError(
-            "independent oracle failed after intervention (RPR-005)",
-            reason="oracle_failed",
-        )
+    try:
+        refuse_hardcoded_oracle_qualification(verdict)
+    except RepairVerificationError as exc:
+        audit.append(f"rpr008_refuse:{exc.reason}")
+        raise
 
     audit.append("rpr005_accepted")
     return RepairAcceptanceResult(

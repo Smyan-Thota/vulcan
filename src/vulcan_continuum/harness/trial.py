@@ -87,6 +87,29 @@ from vulcan_continuum.runtime.execution import (
     StructuredExecutionError,
     assert_structured_command,
 )
+from vulcan_continuum.runtime.filesystem_scope import (
+    FilesystemScopeError,
+    assert_boundary_filesystem_scope,
+    configure_filesystem_scope_policy,
+)
+from vulcan_continuum.runtime.secrets import (
+    SecretLease,
+    SecretLeaseError,
+    issue_short_lived_secret,
+    refuse_secret_in_model_context,
+    revoke_secret_lease,
+    secret_lease_payload,
+)
+from vulcan_continuum.runtime.security_campaign import (
+    ContinuousSecurityCampaign,
+    SecurityCampaignError,
+    require_continuous_security_campaign,
+)
+from vulcan_continuum.runtime.snapshot_policy import (
+    SnapshotPolicyError,
+    fork_snapshot_payload,
+    prepare_fork_snapshot,
+)
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
 
 from vulcan_continuum.adapters.errors import AdapterRegistryError, ProviderFailoverError
@@ -215,6 +238,8 @@ class ContinuumTrialHarness:
     _execution_plane: ExecutionPlane = field(
         default=ExecutionPlane.SANDBOX, repr=False
     )
+    _secret_lease: SecretLease | None = field(default=None, repr=False)
+    _security_campaign: ContinuousSecurityCampaign | None = field(default=None, repr=False)
 
     @property
     def trial_id(self) -> str:
@@ -962,6 +987,128 @@ class ContinuumTrialHarness:
         }
         self._append_event(
             event_type="isolation.sandbox.capabilities_revoked",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def configure_filesystem_scope(
+        self,
+        *,
+        path: str,
+        operation: str = "access",
+        string_allowlist_paths: tuple[str, ...] = (),
+    ) -> dict[str, Any]:
+        """ISO-006: enforce filesystem scope at sandbox boundary, not string allowlists alone."""
+        self._assert_running()
+        if self._sandbox_context is None:
+            raise TrialHarnessError(
+                "ISO-006 requires sandbox boundary context for filesystem scope"
+            )
+        try:
+            policy = configure_filesystem_scope_policy(
+                sandbox_id=self._sandbox_context.sandbox_id,
+                boundary_observer=self._sandbox_context.boundary_observer,
+                string_allowlist_paths=string_allowlist_paths,
+            )
+            observation = assert_boundary_filesystem_scope(
+                self._sandbox_context.boundary_observer,
+                path=path,
+                operation=operation,
+            )
+        except FilesystemScopeError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        payload = {**observation, "policy_audit": list(policy.audit)}
+        self._append_event(
+            event_type="isolation.filesystem.scope",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def issue_workload_secret(
+        self,
+        *,
+        scope: str,
+        ttl_seconds: float = 300.0,
+        lease_id: str | None = None,
+    ) -> dict[str, Any]:
+        """ISO-009: issue short-lived scoped secret lease for workload."""
+        self._assert_running()
+        try:
+            lease = issue_short_lived_secret(
+                lease_id=lease_id or f"secret_{self.run_id}",
+                scope=scope,
+                ttl_seconds=ttl_seconds,
+            )
+        except SecretLeaseError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._secret_lease = lease
+        payload = secret_lease_payload(lease)
+        self._append_event(
+            event_type="isolation.secret.lease_issued",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def assert_secret_absent_from_model_context(
+        self,
+        *,
+        secret_value: str,
+        model_visible_material: str,
+    ) -> None:
+        """ISO-009: refuse secret leakage into model-visible context."""
+        try:
+            refuse_secret_in_model_context(
+                secret_value=secret_value,
+                model_visible_material=model_visible_material,
+                lease=self._secret_lease,
+            )
+        except SecretLeaseError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+
+    def require_security_campaign(self) -> dict[str, Any]:
+        """ISO-012: fail closed when continuous security tests are missing/stale."""
+        try:
+            payload = require_continuous_security_campaign(self._security_campaign)
+        except SecurityCampaignError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._append_event(
+            event_type="isolation.security.campaign_ok",
+            actor="harness.isolation",
+            payload=payload,
+        )
+        return payload
+
+    def attach_security_campaign(self, campaign: ContinuousSecurityCampaign) -> None:
+        """Attach continuous security test campaign (ISO-012)."""
+        self._security_campaign = campaign
+
+    def prepare_fork_snapshot(
+        self,
+        *,
+        snapshot_id: str,
+        base_snapshot_id: str,
+        active_credential_ids: tuple[str, ...] = (),
+        active_external_handles: tuple[str, ...] = (),
+    ) -> dict[str, Any]:
+        """ISO-013: prepare fork snapshot with credentials excluded/rotated."""
+        self._assert_running()
+        try:
+            declaration = prepare_fork_snapshot(
+                snapshot_id=snapshot_id,
+                base_snapshot_id=base_snapshot_id,
+                active_credential_ids=active_credential_ids,
+                active_external_handles=active_external_handles,
+            )
+        except SnapshotPolicyError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        if self._secret_lease is not None:
+            revoke_secret_lease(self._secret_lease, reason="fork_snapshot_prep")
+        payload = fork_snapshot_payload(declaration)
+        self._append_event(
+            event_type="isolation.snapshot.fork_prepared",
             actor="harness.isolation",
             payload=payload,
         )

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from vulcan_continuum.repair import (
     BOUNDED_PATCH,
+    OracleExecutionStatus,
     RepairMemoryEntry,
     RepairMemoryStore,
     RepairRunPhase,
     RepairRunRequest,
+    StubIndependentOracle,
+    StubRollbackTester,
     run_repair_ladder,
     verify_repair_intervention,
 )
@@ -61,6 +64,8 @@ def test_regression_violations_invalidate_dependent_memory() -> None:
         apply_intervention=True,
         verification=verification,
         memory_store=store,
+        oracle=StubIndependentOracle(execution_status=OracleExecutionStatus.EXECUTED),
+        rollback_tester=StubRollbackTester(passed=True),
     )
     assert result.phase is RepairRunPhase.TERMINATED
     assert result.regression is not None
@@ -107,6 +112,8 @@ def test_no_regression_skips_memory_invalidation() -> None:
         apply_intervention=True,
         verification=verification,
         memory_store=store,
+        oracle=StubIndependentOracle(execution_status=OracleExecutionStatus.EXECUTED),
+        rollback_tester=StubRollbackTester(passed=True),
     )
     assert result.phase is RepairRunPhase.ACCEPTED
     assert result.regression is None
