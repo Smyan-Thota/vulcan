@@ -20,12 +20,17 @@ from vulcan_continuum.runtime import (
 )
 
 
+def _ks() -> KillSwitch:
+    return KillSwitch()
+
+
 def _happy_path_lifecycle() -> RunLifecycle:
     lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
-    lifecycle.transition(RunState.RUNNING)
-    lifecycle.transition(RunState.SEALING)
-    lifecycle.transition(RunState.SEALED)
-    lifecycle.transition(RunState.SUCCESS)
+    ks = _ks()
+    lifecycle.transition(RunState.RUNNING, kill_switch=ks)
+    lifecycle.transition(RunState.SEALING, kill_switch=ks)
+    lifecycle.transition(RunState.SEALED, kill_switch=ks)
+    lifecycle.transition(RunState.SUCCESS, kill_switch=ks)
     return lifecycle
 
 
@@ -63,31 +68,34 @@ def test_terminal_states_map_to_distinct_outcome_kinds(
 def test_lifecycle_rejects_illegal_transition() -> None:
     lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
     with pytest.raises(TransitionError, match="illegal") as exc:
-        lifecycle.transition(RunState.SEALED)
+        lifecycle.transition(RunState.SEALED, kill_switch=_ks())
     assert exc.value.reason == "illegal"
     assert exc.value.current == RunState.REGISTERED
 
 
 def test_lifecycle_rejects_duplicate_transition() -> None:
     lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
-    lifecycle.transition(RunState.RUNNING)
+    ks = _ks()
+    lifecycle.transition(RunState.RUNNING, kill_switch=ks)
     with pytest.raises(TransitionError, match="duplicate") as exc:
-        lifecycle.transition(RunState.RUNNING)
+        lifecycle.transition(RunState.RUNNING, kill_switch=ks)
     assert exc.value.reason == "duplicate"
 
 
 def test_lifecycle_rejects_late_transition_after_terminal() -> None:
     lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
-    lifecycle.transition(RunState.CANCELLED)
+    ks = _ks()
+    lifecycle.transition(RunState.CANCELLED, kill_switch=ks)
     with pytest.raises(TransitionError, match="late") as exc:
-        lifecycle.transition(RunState.RUNNING)
+        lifecycle.transition(RunState.RUNNING, kill_switch=ks)
     assert exc.value.reason == "late"
 
 
 def test_running_can_abort_without_sealing() -> None:
     lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
-    lifecycle.transition(RunState.RUNNING)
-    lifecycle.transition(RunState.FAILED)
+    ks = _ks()
+    lifecycle.transition(RunState.RUNNING, kill_switch=ks)
+    lifecycle.transition(RunState.FAILED, kill_switch=ks)
     assert lifecycle.terminal_outcome == OutcomeKind.FAILED
 
 
@@ -123,6 +131,12 @@ def test_kill_switch_allows_abort_while_blocking_sealed_path() -> None:
 
     lifecycle.transition(RunState.CANCELLED, kill_switch=kill)
     assert lifecycle.terminal_outcome == OutcomeKind.CANCELLED
+
+
+def test_lifecycle_transition_requires_kill_switch_argument() -> None:
+    lifecycle = RunLifecycle(run_id="run_001", trial_id="trial_alpha")
+    with pytest.raises(TypeError):
+        lifecycle.transition(RunState.RUNNING)  # type: ignore[call-arg]
 
 
 def test_capability_broker_default_deny() -> None:

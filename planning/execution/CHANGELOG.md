@@ -33,3 +33,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 ## 2026-07-22T07:59:11Z — Wave 2 slice 1
 
 - Lifecycle, kill switch, capability broker, idempotency; R-007 signing bind. Local only.
+
+## 2026-07-22T08:14:19Z — Wave 2 slice 2
+
+- Isolation, network deny, cancellation, required kill_switch. Local only.

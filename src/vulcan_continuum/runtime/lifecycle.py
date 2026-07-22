@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from vulcan_continuum.outcomes import OutcomeKind
-
-if TYPE_CHECKING:
-    from vulcan_continuum.runtime.kill_switch import KillSwitch
+from vulcan_continuum.runtime.kill_switch import KillSwitch
 
 LIFECYCLE_VERSION: Final[str] = "1.0.0"
 
@@ -159,9 +157,13 @@ class RunLifecycle:
         self,
         target: RunState,
         *,
-        kill_switch: KillSwitch | None = None,
+        kill_switch: KillSwitch,
     ) -> LifecycleTransition:
-        """Apply ``target`` if allowed; reject illegal, duplicate, and late moves."""
+        """Apply ``target`` if allowed; reject illegal, duplicate, and late moves.
+
+        ``kill_switch`` is required (no None opt-out). Privileged targets are
+        fail-closed when the switch is engaged (RUN-008 residual).
+        """
         current = self.current_state
 
         if current == target:
@@ -189,7 +191,7 @@ class RunLifecycle:
                 reason="illegal",
             )
 
-        if kill_switch is not None and target in _PRIVILEGED_TARGET_STATES:
+        if target in _PRIVILEGED_TARGET_STATES:
             if kill_switch.is_engaged(trial_id=self.trial_id, run_id=self.run_id):
                 raise TransitionError(
                     "kill switch engaged: privileged transition blocked",
