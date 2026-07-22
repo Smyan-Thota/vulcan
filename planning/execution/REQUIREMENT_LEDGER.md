@@ -37,8 +37,8 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVD-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | duplicate delivery semantics | — | — | — | — |
 | EVD-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | checklist completeness scoring | — | — | — | — |
-| EVD-011 | unimplemented | — | — | — | — | — | — | — |
-| EVD-012 | unimplemented | — | — | — | — | — | — | — |
+| EVD-011 | implemented_unqualified | — | — | — | — | — | — | — |
+| EVD-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-013 | unimplemented | — | — | — | — | — | — | — |
 | EVD-014 | unimplemented | — | — | — | — | — | — | — |
 | PRV-001 | unimplemented | — | — | — | — | — | — | — |

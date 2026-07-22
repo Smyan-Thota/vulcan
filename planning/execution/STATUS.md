@@ -1,25 +1,25 @@
 # Continuum execution status
 
-Updated: 2026-07-22T10:48:55Z
+Updated: 2026-07-22T10:57:56Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–15: prior + **EVD-004/005 runtime emit, RPR-005→007 chain, EVD-006/008**
+Wave 0–16: prior + **EVD-006/008 harness unify, EVD-011 CoT policy, EVD-012 clock metadata**
 
 ## Active slice
-Tick 15 — PASS review → EVD-006/008 `implemented_unqualified` (EVD-004/005 + RPR-005 strengthen)
+Tick 16 — PASS review → EVD-011/012 `implemented_unqualified` (EVD-006/008 strengthen)
 
 ## Latest dual-agent result
-- vulcan-grok implementer: runtime emit, RPR chain, sandbox observer, concurrent sequence allocator
-- vulcan-composer reviewer: PASS (26/26 scoped); EVD-006/008 → IU; not qualified
+- vulcan-composer implementer: sandbox attach, shared sequence allocator, CoT policy, clock provenance, foundry vignettes
+- vulcan-grok reviewer: PASS (20/20 scoped); EVD-011/012 → IU; not qualified
 
 ## Next recommended slices
-1. Hook EVD-006 into isolation/sandbox runtime
-2. Unify EVD-008 across harness evidence log + capture sequences
-3. EVD-011 CoT non-requirement; EVD-012 clock uncertainty
-4. Foundry vignette corpus expansion
+1. Seal-time gates for boundary evidence + observability policy
+2. Merge clock provenance into AdapterEvidenceContext emit path
+3. EVD-013 observer-effect arms; EVD-014 report generators
+4. RPR-010..014 repair memory / containment
 5. Keep dual-agent loop
 
 ## Truthfulness invariants (do not regress)
@@ -32,6 +32,7 @@ Tick 15 — PASS review → EVD-006/008 `implemented_unqualified` (EVD-004/005 +
 - Failover ≠ equivalent continuation
 - Alias change ≠ same treatment
 - Worker self-report ≠ boundary observation
+- CoT not required for observability completeness
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

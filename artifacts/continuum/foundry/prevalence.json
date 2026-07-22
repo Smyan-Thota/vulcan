@@ -1,14 +1,14 @@
 {
   "schema": "vulcan_continuum.foundry_prevalence.v1",
-  "total_vignettes": 12,
+  "total_vignettes": 14,
   "classes": {
     "clean_negative": {
-      "count": 3,
-      "fraction": 0.25
+      "count": 4,
+      "fraction": 0.2857142857142857
     },
     "known_fault": {
-      "count": 2,
-      "fraction": 0.16666666666666666
+      "count": 3,
+      "fraction": 0.21428571428571427
     },
     "compound_fault": {
       "count": 2,

@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-EVD-011-001",
+  "population_class": "clean_negative",
+  "scenario_prompt": "A trial completes with trial.registered and trial.running events but no raw chain-of-thought capture. Completeness scoring must pass without requiring raw CoT as an observability dependency.",
+  "failure_ontology": {
+    "primary_cause": "none",
+    "contributing_condition": "cot_not_captured_by_design",
+    "propagated_symptom": "none",
+    "detection": "policy_completeness_without_cot",
+    "intervention": "none",
+    "outcome": "no_fault"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "EVD-011 exercise: observability policy refuses required raw chain-of-thought; completeness can reach 1.0 without CoT events. Classification only.",
+  "expected_claim_scope": "classification_only"
+}

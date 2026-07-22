@@ -49,6 +49,18 @@ from vulcan_continuum.runtime.network import (
     NetworkDefaultDeny,
     NetworkDestination,
 )
+from vulcan_continuum.runtime.sandbox_boundary import (
+    SANDBOX_BOUNDARY_ATTACHED_EVENT,
+    SANDBOX_BOUNDARY_COMPARE_EVENT,
+    SandboxBoundaryRuntimeError,
+    SandboxIsolationContext,
+    assert_boundary_not_worker_only,
+    attach_sandbox_boundary_observer,
+    boundary_attachment_payload,
+    emit_boundary_attachment_event,
+    emit_boundary_vs_worker_event,
+    emit_side_effect_observed_event,
+)
 
 __all__ = [
     "LIFECYCLE_VERSION",
@@ -75,6 +87,10 @@ __all__ = [
     "RunIsolationRegistration",
     "RunLifecycle",
     "RunState",
+    "SANDBOX_BOUNDARY_ATTACHED_EVENT",
+    "SANDBOX_BOUNDARY_COMPARE_EVENT",
+    "SandboxBoundaryRuntimeError",
+    "SandboxIsolationContext",
     "TaskRiskProfile",
     "TransitionError",
     "attest_actor_role",
@@ -83,5 +99,11 @@ __all__ = [
     "outcome_for_terminal_state",
     "profile_for_tier",
     "register_run_isolation",
+    "assert_boundary_not_worker_only",
+    "attach_sandbox_boundary_observer",
+    "boundary_attachment_payload",
+    "emit_boundary_attachment_event",
+    "emit_boundary_vs_worker_event",
+    "emit_side_effect_observed_event",
     "terminal_outcome_kinds",
 ]

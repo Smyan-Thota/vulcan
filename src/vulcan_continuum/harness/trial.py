@@ -13,9 +13,26 @@ from vulcan_continuum.evidence.bundle import (
     BundleManifest,
     DisconnectedVerifier,
 )
+from vulcan_continuum.evidence.clock_metadata import merge_clock_into_provenance
 from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
+from vulcan_continuum.evidence.sequence import ConcurrentSequenceAllocator, SequenceAllocatorError
+from vulcan_continuum.evidence.sandbox_effects import (
+    SandboxBoundaryObserver,
+    SandboxEffectError,
+    SideEffectCategory,
+)
 from vulcan_continuum.evidence.signing import SignatureStatus
+from vulcan_continuum.runtime.sandbox_boundary import (
+    SANDBOX_BOUNDARY_COMPARE_EVENT,
+    SandboxBoundaryRuntimeError,
+    SandboxIsolationContext,
+    assert_boundary_not_worker_only,
+    attach_sandbox_boundary_observer,
+    emit_boundary_attachment_event,
+    emit_boundary_vs_worker_event,
+    emit_side_effect_observed_event,
+)
 from vulcan_continuum.harness.adapter_bridge import (
     ProviderFailoverDecision,
     interaction_to_trial_result_card,
@@ -154,7 +171,11 @@ class ContinuumTrialHarness:
     _exact_replay_handle: ExactReplayAdapterHandle | None = field(default=None, repr=False)
     _interaction_results: list[TrialInteractionResult] = field(default_factory=list, repr=False)
     _trial_result_cards: list[dict[str, Any]] = field(default_factory=list, repr=False)
-    _capture_sequence_no: int = field(default=0, repr=False)
+    _evidence_sequence: ConcurrentSequenceAllocator = field(
+        default_factory=lambda: ConcurrentSequenceAllocator(domain="harness_evidence"),
+        repr=False,
+    )
+    _sandbox_context: SandboxIsolationContext | None = field(default=None, repr=False)
     _failover_history: list[ProviderFailoverDecision] = field(default_factory=list, repr=False)
 
     @property
@@ -194,6 +215,18 @@ class ContinuumTrialHarness:
     def require_registry(self) -> bool:
         """When True, bind_adapter_session fails without an attached registry."""
         return self._require_registry
+
+    @property
+    def evidence_sequence(self) -> ConcurrentSequenceAllocator:
+        """Shared monotonic sequence for harness evidence and capture (EVD-008)."""
+        return self._evidence_sequence
+
+    @property
+    def sandbox_observer(self) -> SandboxBoundaryObserver | None:
+        """Sandbox boundary observer when isolation is active (EVD-006)."""
+        if self._sandbox_context is None:
+            return None
+        return self._sandbox_context.boundary_observer
 
     def allow_bind_without_registry_for_unit_tests_only(self) -> None:
         """Opt out of registry requirement for unit tests only (production paths fail closed)."""
@@ -293,6 +326,7 @@ class ContinuumTrialHarness:
                     provider=provider,
                     evidence_log=sink_log,
                     callback=evidence_callback,
+                    sequence=self._evidence_sequence,
                     provenance_extras={"run_kind": self.run_kind.value},
                 )
 
@@ -445,7 +479,12 @@ class ContinuumTrialHarness:
         if not isinstance(response, Mapping) or not response:
             raise TrialHarnessError("capture_provider_response requires non-empty response")
 
-        seq = sequence_no if sequence_no is not None else self._next_capture_sequence_no()
+        if sequence_no is not None:
+            try:
+                self._evidence_sequence.refuse_copied_local_counter(sequence_no)
+            except SequenceAllocatorError as exc:
+                raise TrialHarnessError(str(exc)) from exc
+        seq = self._evidence_sequence.next()
         meta = extract_provider_metadata(response)
         payload: dict[str, Any] = {
             "sequence_no": seq,
@@ -523,9 +562,117 @@ class ContinuumTrialHarness:
             payload=card,
         )
 
-    def _next_capture_sequence_no(self) -> int:
-        self._capture_sequence_no += 1
-        return self._capture_sequence_no
+    def observe_sandbox_boundary_effect(
+        self,
+        *,
+        category: SideEffectCategory,
+        effect_id: str,
+        summary: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        """Record a sandbox-boundary observation and emit evidence (EVD-006)."""
+        self._assert_running()
+        observer = self.sandbox_observer
+        if observer is None:
+            raise TrialHarnessError(
+                "sandbox boundary observer is not attached; isolation required (EVD-006)"
+            )
+        observation = observer.observe_boundary(
+            category=category,
+            effect_id=effect_id,
+            summary=summary,
+            details=details,
+        )
+        envelope = emit_side_effect_observed_event(
+            trial_id=self.trial_id,
+            run_id=self.run_id,
+            trace_id=self.trace_id,
+            actor="harness.sandbox",
+            observation=observation,
+            monotonic_seq=self._evidence_sequence.next(),
+            provenance=self._event_provenance(),
+        )
+        self._append_event(
+            event_type="sandbox.side_effect.observed",
+            actor="harness.sandbox",
+            payload=envelope.payload,
+            envelope=envelope,
+        )
+
+    def record_worker_side_effect_claim(
+        self,
+        *,
+        category: SideEffectCategory,
+        effect_id: str,
+        summary: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        """Record a worker self-report for comparison — not authoritative (EVD-006)."""
+        self._assert_running()
+        observer = self.sandbox_observer
+        if observer is None:
+            raise TrialHarnessError(
+                "sandbox boundary observer is not attached; isolation required (EVD-006)"
+            )
+        observation = observer.record_worker_claim(
+            category=category,
+            effect_id=effect_id,
+            summary=summary,
+            details=details,
+        )
+        self._append_event(
+            event_type="sandbox.worker_claim.recorded",
+            actor="harness.sandbox",
+            payload={
+                "category": observation.category.value,
+                "source": observation.source.value,
+                "effect_id": observation.effect_id,
+                "summary": observation.summary,
+                "authoritative": False,
+            },
+        )
+
+    def emit_sandbox_boundary_comparison(
+        self, category: SideEffectCategory
+    ) -> None:
+        """Emit boundary-vs-worker comparison into evidence (EVD-006)."""
+        self._assert_running()
+        observer = self.sandbox_observer
+        if observer is None:
+            raise TrialHarnessError(
+                "sandbox boundary observer is not attached; isolation required (EVD-006)"
+            )
+        report = observer.compare(category)
+        envelope = emit_boundary_vs_worker_event(
+            trial_id=self.trial_id,
+            run_id=self.run_id,
+            trace_id=self.trace_id,
+            actor="harness.sandbox",
+            report=report,
+            monotonic_seq=self._evidence_sequence.next(),
+            provenance=self._event_provenance(),
+        )
+        self._append_event(
+            event_type=SANDBOX_BOUNDARY_COMPARE_EVENT,
+            actor="harness.sandbox",
+            payload=report.model_dump(mode="json"),
+            envelope=envelope,
+        )
+
+    def require_sandbox_boundary_evidence(
+        self, category: SideEffectCategory
+    ) -> None:
+        """Fail closed when only worker self-reports satisfy a category (EVD-006)."""
+        if self._sandbox_context is None:
+            raise TrialHarnessError(
+                "sandbox boundary context is not attached; isolation required (EVD-006)"
+            )
+        try:
+            assert_boundary_not_worker_only(self._sandbox_context, category)
+        except SandboxBoundaryRuntimeError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        except SandboxEffectError as exc:
+            raise TrialHarnessError(str(exc)) from exc
 
     @classmethod
     def register(
@@ -580,8 +727,27 @@ class ContinuumTrialHarness:
             _cancellation_bound_ms=cancellation_bound_ms,
             _registered_run_kind=intent.run_kind,
             _require_registry=require_registry,
+            _evidence_sequence=ConcurrentSequenceAllocator(
+                domain=f"harness_evidence:{run_id.strip()}"
+            ),
         )
+        harness._sandbox_context = attach_sandbox_boundary_observer(isolation)
         harness.cancellation.register(run_id, bound_ms=cancellation_bound_ms)
+        attachment = emit_boundary_attachment_event(
+            trial_id=intent.trial_id,
+            run_id=run_id.strip(),
+            trace_id=harness.trace_id,
+            actor="harness.isolation",
+            context=harness._sandbox_context,
+            monotonic_seq=harness._evidence_sequence.next(),
+            provenance=harness._event_provenance(),
+        )
+        harness._append_event(
+            event_type="isolation.sandbox.boundary_attached",
+            actor="harness.isolation",
+            payload=attachment.payload,
+            envelope=attachment,
+        )
         harness._append_event(
             event_type="trial.registered",
             actor="harness.control",
@@ -829,25 +995,35 @@ class ContinuumTrialHarness:
         except CancellationError as exc:
             raise TrialHarnessError(str(exc)) from exc
 
+    def _event_provenance(self) -> dict[str, Any]:
+        provenance: dict[str, Any] = {"run_kind": self.run_kind.value}
+        if self._sandbox_context is not None:
+            provenance["isolation_tier"] = self.isolation.isolation_tier.value
+            provenance["sandbox_id"] = self._sandbox_context.sandbox_id
+        return merge_clock_into_provenance(provenance)
+
     def _append_event(
         self,
         *,
         event_type: str,
         actor: str,
         payload: dict[str, Any],
+        envelope: EventEnvelope | None = None,
     ) -> None:
         if self.evidence_log is None:
             return
-        envelope = EventEnvelope.create(
-            trial_id=self.trial_id,
-            run_id=self.run_id,
-            trace_id=self.trace_id,
-            actor=actor,
-            event_type=event_type,
-            wall_time=datetime.now(timezone.utc),
-            payload=payload,
-            provenance={"run_kind": self.run_kind.value},
-        )
+        if envelope is None:
+            envelope = EventEnvelope.create(
+                trial_id=self.trial_id,
+                run_id=self.run_id,
+                trace_id=self.trace_id,
+                actor=actor,
+                event_type=event_type,
+                wall_time=datetime.now(timezone.utc),
+                monotonic_seq=self._evidence_sequence.next(),
+                payload=payload,
+                provenance=self._event_provenance(),
+            )
         self.evidence_log.append(envelope)
 
     def assert_honest_run_kind(self, labeled: RunKind) -> None:
