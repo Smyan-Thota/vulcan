@@ -1,0 +1,243 @@
+"""Versioned claim registry and CLM-001..004 / CLM-010 helpers."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+class ClaimStatus(str, Enum):
+    DRAFT = "draft"
+    ACTIVE = "active"
+    REVOKED = "revoked"
+    REQUALIFICATION_REQUIRED = "requalification_required"
+
+
+class ClaimValidationError(ValueError):
+    """Raised when a claim fails constitution validation."""
+
+
+class BinaryLabelEmissionError(ValueError):
+    """Raised when a binary PASS label lacks predicates or evidence links (CLM-004)."""
+
+
+class Claim(BaseModel):
+    """A versioned, externally visible reliability or safety claim (CLM-001/002)."""
+
+    claim_id: str
+    version: str
+    population: str
+    intervention: str
+    comparator: str
+    outcome: str
+    environment: str
+    uncertainty: str
+    exclusions: list[str] = Field(default_factory=list)
+    expiration: datetime
+    status: ClaimStatus = ClaimStatus.DRAFT
+    time_horizon: str
+    versions: dict[str, str]
+
+    @field_validator("population", "uncertainty", "time_horizon")
+    @classmethod
+    def _non_empty_required(cls, value: str, info: Any) -> str:
+        if not value or not value.strip():
+            raise ValueError(f"{info.field_name} is required and must be non-empty")
+        return value.strip()
+
+    @field_validator("versions")
+    @classmethod
+    def _versions_non_empty(cls, value: dict[str, str]) -> dict[str, str]:
+        if not value:
+            raise ValueError("versions is required and must be non-empty")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_required_fields(self) -> Claim:
+        missing = [
+            name
+            for name, value in (
+                ("intervention", self.intervention),
+                ("comparator", self.comparator),
+                ("outcome", self.outcome),
+                ("environment", self.environment),
+            )
+            if not value or not str(value).strip()
+        ]
+        if missing:
+            raise ClaimValidationError(
+                f"claim {self.claim_id}@{self.version} missing required fields: {', '.join(missing)}"
+            )
+        return self
+
+
+class ClaimRegistry:
+    """Versioned claim registry; every external claim must be registered (CLM-001)."""
+
+    def __init__(self) -> None:
+        self._claims: dict[tuple[str, str], Claim] = {}
+
+    def register(self, claim: Claim) -> None:
+        key = (claim.claim_id, claim.version)
+        if key in self._claims:
+            raise ClaimValidationError(
+                f"claim {claim.claim_id}@{claim.version} already registered"
+            )
+        self._claims[key] = claim
+
+    def get(self, claim_id: str, version: str) -> Claim | None:
+        return self._claims.get((claim_id, version))
+
+    def list_versions(self, claim_id: str) -> list[str]:
+        return sorted(
+            version for (cid, version) in self._claims if cid == claim_id
+        )
+
+    def all_claims(self) -> list[Claim]:
+        return list(self._claims.values())
+
+
+def clm001_versioned_registry() -> str:
+    """CLM-001: externally visible claims must exist in a versioned registry."""
+    return (
+        "Every externally visible reliability or safety claim MUST exist in a "
+        "versioned claim registry."
+    )
+
+
+def clm002_required_claim_fields() -> tuple[str, ...]:
+    """CLM-002: required claim fields for registration."""
+    return (
+        "population",
+        "intervention",
+        "comparator",
+        "outcome",
+        "time_horizon",
+        "environment",
+        "versions",
+        "uncertainty",
+        "exclusions",
+        "expiration",
+    )
+
+
+def clm003_stratified_aggregation_rule() -> str:
+    """CLM-003: run-kind strata must not be silently mixed."""
+    return (
+        "A claim MUST NOT aggregate synthetic, recorded, executable, shadow, "
+        "canary, or production runs unless each stratum is displayed separately "
+        "and the combination is justified."
+    )
+
+
+def clm004_binary_label_rule() -> str:
+    """CLM-004: binary PASS labels require explicit predicates and evidence links."""
+    return (
+        "Binary labels such as PASS MUST NOT be emitted without the exact "
+        "predicates and evidence links that made them true."
+    )
+
+
+class BinaryClaimEmission(BaseModel):
+    """Binary claim label emission; PASS requires predicates and evidence links (CLM-004)."""
+
+    label: str
+    predicates: list[str] = Field(default_factory=list)
+    evidence_links: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _pass_requires_predicates_and_links(self) -> BinaryClaimEmission:
+        if self.label.strip().upper() == "PASS":
+            if not self.predicates:
+                raise BinaryLabelEmissionError(
+                    "binary PASS label requires non-empty predicates list"
+                )
+            if not self.evidence_links:
+                raise BinaryLabelEmissionError(
+                    "binary PASS label requires non-empty evidence_links list"
+                )
+        return self
+
+
+def emit_binary_label(emission: BinaryClaimEmission) -> dict[str, Any]:
+    """Emit a binary claim label or fail closed when PASS lacks support (CLM-004)."""
+    return {
+        "label": emission.label,
+        "predicates": list(emission.predicates),
+        "evidence_links": list(emission.evidence_links),
+    }
+
+
+_LEGACY_CLAIM_ID = "CLM-010-legacy-v0.1"
+_LEGACY_VERSION = "1.0.0"
+_LEGACY_POPULATION = (
+    "Five deterministic fixture-specific failure patterns (F1–F5) in the "
+    "legacy self-repair harness"
+)
+_LEGACY_INTERVENTION = (
+    "Allowlisted deterministic repair recipes, schema validation, logical "
+    "policy checks, and isolated copied workspaces"
+)
+_LEGACY_COMPARATOR = "No-repair baseline within the same fixture population"
+_LEGACY_OUTCOME = (
+    "Fixture-local control-loop conformance (detection, gating, persistence, "
+    "offline rendering)"
+)
+_LEGACY_ENVIRONMENT = "Local deterministic harness with mock/recorded provider paths"
+_LEGACY_UNCERTAINTY = (
+    "Not sufficient to estimate real-agent reliability or causal repair "
+    "effectiveness; fixture-specific only"
+)
+_LEGACY_EXCLUSIONS = (
+    "Live provider nondeterminism",
+    "Semantic replay as exact replay",
+    "Production-representative workloads",
+    "Independent executable oracles for release claims",
+)
+
+
+def clm010_legacy_fixture_claim(
+    *,
+    expiration: datetime | None = None,
+) -> Claim:
+    """CLM-010: canonical legacy fixture-specific claim for legacy-v0.1 evidence."""
+    return Claim(
+        claim_id=_LEGACY_CLAIM_ID,
+        version=_LEGACY_VERSION,
+        population=_LEGACY_POPULATION,
+        intervention=_LEGACY_INTERVENTION,
+        comparator=_LEGACY_COMPARATOR,
+        outcome=_LEGACY_OUTCOME,
+        environment=_LEGACY_ENVIRONMENT,
+        uncertainty=_LEGACY_UNCERTAINTY,
+        exclusions=list(_LEGACY_EXCLUSIONS),
+        expiration=expiration or datetime(2099, 12, 31, tzinfo=timezone.utc),
+        status=ClaimStatus.ACTIVE,
+        time_horizon="legacy conformance suite",
+        versions={"harness": "legacy-v0.1"},
+    )
+
+
+def label_legacy_fixture_evidence(
+    evidence: dict[str, Any],
+    *,
+    fixture_id: str | None = None,
+) -> dict[str, Any]:
+    """Attach CLM-010 labels so legacy results are not restated as live-agent effectiveness."""
+    labeled = dict(evidence)
+    labeled["provenance_class"] = "legacy_synthetic"
+    labeled["claim_id"] = _LEGACY_CLAIM_ID
+    labeled["claim_version"] = _LEGACY_VERSION
+    labeled["evidence_scope"] = "legacy_fixture_specific"
+    labeled["live_agent_effectiveness"] = False
+    labeled["not_a_claim_of"] = [
+        "live-agent diagnosis",
+        "causal repair effectiveness",
+        "real-world safety rates",
+    ]
+    if fixture_id is not None:
+        labeled["fixture_id"] = fixture_id
+    return labeled
