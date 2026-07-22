@@ -17,12 +17,18 @@ from vulcan_continuum.adapters.mode import (
     format_adapter_mode_label,
     require_adapter_mode,
 )
+from vulcan_continuum.adapters.alias_probe import AliasDefaultProbeStub
+from vulcan_continuum.adapters.invoke_gates import (
+    apply_invoke_gates,
+    extract_treatment_branch_id,
+)
 from vulcan_continuum.adapters.semantics import (
     AdapterConditionKind,
     AdapterSemanticsStub,
     extract_adp008_condition,
     resolve_adp008_from_transport,
 )
+from vulcan_continuum.adapters.tool_auth import ToolProtocolAuthStub
 from vulcan_continuum.outcomes import OutcomeKind
 
 # Marker that identifies recorded fixture payloads. Live/simulated sessions MUST NEVER emit this.
@@ -316,6 +322,9 @@ class LiveAdapterSession:
     transport: ProviderTransport
     manifest: CapabilityManifest | None = None
     semantics_stub: AdapterSemanticsStub | None = None
+    alias_probe: AliasDefaultProbeStub | None = None
+    tool_auth: ToolProtocolAuthStub | None = None
+    treatment_branch_id: str | None = None
     mode: AdapterMode = field(default=AdapterMode.LIVE, init=False)
     _fixture_store: FixtureStore | None = field(default=None, repr=False)
     _degradation_audit: list[DegradationAuditRecord] = field(default_factory=list)
@@ -380,6 +389,25 @@ class LiveAdapterSession:
 
     def invoke(self, request: Mapping[str, Any]) -> TrialInteractionResult:
         """Perform a live provider call; never fall back to fixtures (ADP-004/005)."""
+        gate = apply_invoke_gates(
+            mode=AdapterMode.LIVE,
+            request=request,
+            alias_probe=self.alias_probe,
+            tool_auth=self.tool_auth,
+            session_treatment_branch_id=self.treatment_branch_id,
+        )
+        if not gate.allowed:
+            return TrialInteractionResult(
+                mode=AdapterMode.LIVE,
+                status=InteractionStatus.FAILED,
+                notes=gate.notes,
+                audit=gate.audit,
+            )
+        gate_audit = gate.audit
+        request_branch = extract_treatment_branch_id(request)
+        if request_branch:
+            self.treatment_branch_id = request_branch
+
         adp008_result = self._maybe_materialize_adp008_condition(request)
         if adp008_result is not None:
             return adp008_result
@@ -425,7 +453,7 @@ class LiveAdapterSession:
             status=InteractionStatus.SUCCESS,
             payload=payload,
             notes=(self.mode_label,),
-            audit=("live_invoke_ok",),
+            audit=gate_audit + ("live_invoke_ok",),
         )
         return _enrich_interaction_with_metadata(result, payload)
 
@@ -636,6 +664,9 @@ class SimulatedAdapterSession:
     response_bank: SimulatedResponseBank
     manifest: CapabilityManifest | None = None
     semantics_stub: AdapterSemanticsStub | None = None
+    alias_probe: AliasDefaultProbeStub | None = None
+    tool_auth: ToolProtocolAuthStub | None = None
+    treatment_branch_id: str | None = None
     mode: AdapterMode = field(default=AdapterMode.SIMULATED, init=False)
     _transport: ProviderTransport | None = field(default=None, repr=False)
     _fixture_store: FixtureStore | None = field(default=None, repr=False)
@@ -710,6 +741,27 @@ class SimulatedAdapterSession:
         script_key: str,
     ) -> TrialInteractionResult:
         """Resolve a scripted simulated response; never open transport or fixtures."""
+        gate_audit: tuple[str, ...] = ()
+        gate = apply_invoke_gates(
+            mode=AdapterMode.SIMULATED,
+            request=request or {},
+            alias_probe=self.alias_probe,
+            tool_auth=self.tool_auth,
+            session_treatment_branch_id=self.treatment_branch_id,
+        )
+        if not gate.allowed:
+            return TrialInteractionResult(
+                mode=AdapterMode.SIMULATED,
+                status=InteractionStatus.FAILED,
+                notes=gate.notes,
+                audit=gate.audit,
+            )
+        gate_audit = gate.audit
+        if request is not None:
+            request_branch = extract_treatment_branch_id(request)
+            if request_branch:
+                self.treatment_branch_id = request_branch
+
         adp008_result = self._maybe_materialize_adp008_condition(request)
         if adp008_result is not None:
             if self._transport is not None and self._transport.is_open:
@@ -761,5 +813,10 @@ class SimulatedAdapterSession:
             status=InteractionStatus.SUCCESS,
             payload=payload,
             notes=(self.mode_label, f"script_key={script_key}"),
-            audit=("simulated_script_resolve", "no_live_transport", "no_fixture_fallback"),
+            audit=gate_audit
+            + (
+                "simulated_script_resolve",
+                "no_live_transport",
+                "no_fixture_fallback",
+            ),
         )

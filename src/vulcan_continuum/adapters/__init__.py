@@ -76,6 +76,17 @@ from vulcan_continuum.adapters.semantics import (
     extract_adp008_condition,
     resolve_adp008_from_transport,
 )
+from vulcan_continuum.adapters.invoke_gates import (
+    TREATMENT_BRANCH_REQUEST_KEY,
+    InvokeGateOutcome,
+    InvokeGateResult,
+    apply_invoke_gates,
+    extract_model_fingerprint,
+    extract_tool_names,
+    extract_treatment_branch_id,
+    run_adp009_invoke_gate,
+    run_adp010_invoke_gate,
+)
 from vulcan_continuum.adapters.session import (
     FIXTURE_PROVENANCE_MARKER,
     SIMULATED_PROVENANCE_MARKER,
@@ -138,7 +149,9 @@ __all__ = [
     "FixtureStore",
     "IdentitySupport",
     "InMemoryProviderTransport",
-    "InteractionStatus",
+    "InvokeGateOutcome",
+    "InvokeGateResult",
+    "TREATMENT_BRANCH_REQUEST_KEY",
     "LiveAdapterSession",
     "ModelAliasFingerprint",
     "ModelVersionVisibility",
@@ -180,6 +193,11 @@ __all__ = [
     "manifests_dir",
     "parse_capability_manifest",
     "require_adapter_mode",
-    "resolve_adp008_from_transport",
+    "apply_invoke_gates",
+    "extract_model_fingerprint",
+    "extract_tool_names",
+    "extract_treatment_branch_id",
+    "run_adp009_invoke_gate",
+    "run_adp010_invoke_gate",
     "validate_capability_manifest_payload",
 ]

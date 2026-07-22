@@ -30,8 +30,8 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVD-001 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | EventEnvelope + digest | — | — | — | — |
 | EVD-002 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | traceparent parse/format | — | — | — | — |
 | EVD-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | OTLP mapping notes developmental | — | — | — | — |
-| EVD-004 | unimplemented | — | — | — | — | — | — | — |
-| EVD-005 | unimplemented | — | — | — | — | — | — | — |
+| EVD-004 | implemented_unqualified | — | — | — | — | — | — | — |
+| EVD-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-006 | unimplemented | — | — | — | — | — | — | — |
 | EVD-007 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | CaptureGap enum | — | — | — | — |
 | EVD-008 | unimplemented | — | — | — | — | — | — | — |
@@ -103,11 +103,11 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | DGN-012 | unimplemented | — | — | — | — | — | — | — |
 | RPR-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | RepairOperator registry | — | — | — | — |
 | RPR-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | propose vs authorize separation | — | — | — | — |
-| RPR-003 | unimplemented | — | — | — | — | — | — | — |
+| RPR-003 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mutating requires snapshot branch | — | — | — | — |
-| RPR-005 | unimplemented | — | — | — | — | — | — | — |
+| RPR-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | uplift requires registered control | — | — | — | — |
-| RPR-007 | unimplemented | — | — | — | — | — | — | — |
+| RPR-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-008 | unimplemented | — | — | — | — | — | — | — |
 | RPR-009 | unimplemented | — | — | — | — | — | — | — |
 | RPR-010 | unimplemented | — | — | — | — | — | — | — |

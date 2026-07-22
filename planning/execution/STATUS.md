@@ -1,24 +1,24 @@
 # Continuum execution status
 
-Updated: 2026-07-22T10:15:45Z
+Updated: 2026-07-22T10:30:27Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–13: prior + **ADP-009/010/012 stubs, transport→ADP-008 mapping, report-card ADAPTER_MODE refuse**
+Wave 0–14: prior + **ADP-009/010 invoke wiring, RPR-003/005/007, EVD-004/005**
 
 ## Active slice
-Tick 13 — PASS review → ADP-009, ADP-010, ADP-012 `implemented_unqualified`
+Tick 14 — PASS review → RPR-003/005/007 + EVD-004/005 `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-grok implementer: alias probe INVALIDATION, tool auth deny-default, conformance stub, transport mapping, report harden
-- vulcan-composer reviewer: PASS (48/48 scoped); ADP-009/010/012 → IU; not qualified
+- vulcan-composer implementer: invoke gates, repair selection/verification, tool correlation + model evidence
+- vulcan-grok reviewer: PASS (30/30 scoped); RPR-003/005/007 + EVD-004/005 → IU; ADP-009/010 strengthen only
 
 ## Next recommended slices
-1. Wire ADP-009/010 into live/simulated invoke paths
-2. Deeper RPR/EVD qualification gates
-3. Evidence/OTLP completeness toward qualification
+1. Wire EVD-004/005 emit into adapter/tool runtime
+2. Chain RPR-005 acceptance to require RPR-007 verification
+3. EVD-006 sandbox-boundary side effects; EVD-008 concurrent sequence
 4. Foundry vignette corpus expansion
 5. Keep dual-agent loop
 

@@ -28,6 +28,26 @@ from vulcan_continuum.repair.operators import (
     default_repair_registry,
     risk_tier_less_risky,
 )
+from vulcan_continuum.repair.selection import (
+    OperatorUtility,
+    RepairSelectionError,
+    assert_smallest_preferred,
+    comparable_utility,
+    risk_tier_preference_reason,
+    select_smallest_sufficient_reversible,
+)
+from vulcan_continuum.repair.verification import (
+    IndependentOracle,
+    IndependentOracleVerdict,
+    OracleExecutionStatus,
+    RepairAcceptanceResult,
+    RepairVerificationError,
+    RepairVerificationReport,
+    StubIndependentOracle,
+    accept_repair_with_oracle,
+    require_verification_passed,
+    verify_repair_intervention,
+)
 from vulcan_continuum.repair.plan import (
     NEVER_AUTO_APPLY_CLASSES,
     NEVER_AUTO_APPLY_REPAIRABILITY,
@@ -65,5 +85,20 @@ __all__ = [
     "ladder_ranks_observe_lt_nudge_lt_patch",
     "propose_repair",
     "risk_tier_less_risky",
-    "select_least_risky",
+    "IndependentOracle",
+    "IndependentOracleVerdict",
+    "OperatorUtility",
+    "OracleExecutionStatus",
+    "RepairAcceptanceResult",
+    "RepairSelectionError",
+    "RepairVerificationError",
+    "RepairVerificationReport",
+    "StubIndependentOracle",
+    "accept_repair_with_oracle",
+    "assert_smallest_preferred",
+    "comparable_utility",
+    "require_verification_passed",
+    "risk_tier_preference_reason",
+    "select_smallest_sufficient_reversible",
+    "verify_repair_intervention",
 ]
