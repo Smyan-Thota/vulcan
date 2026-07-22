@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-07-22 — Wave 0 tick 30 qualification hardening (local, uncommitted)
+
+- Wired `refuse_qualified_flag` / `finalize_unqualified_emit` into ContinuumExperiment emit paths, report cards, claim governance payloads, and formal gate returns.
+- Claim model refuses `status=QUALIFIED` on direct construction (fail closed; ClaimRegistry still gates).
+- `ContinuumExperiment.register` requires `claim_governance` unless `allow_without_claim_governance=True`.
+- Added `scripts/continuum-verify.sh` (continuum pytest + blocker summary; PASS ≠ qualified).
+- No ledger IDs marked qualified; legacy morning-demo untouched.
+
 ## 2026-07-22 — Wave 0 ledger closure (tick 28, local, uncommitted)
 
 - HUM-010: fail-closed refuse of UI/report wording implying live execution, exact replay, or verified repair when evidence mode does not support it; wired into `human_factors/wording.py` and `reporting/report_card.py`.

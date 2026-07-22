@@ -41,6 +41,7 @@ from vulcan_continuum.trial_visibility import (
     VisibleTrialRecord,
     require_visible_non_success_trials,
 )
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
 
 _STRENGTH_ORDER: dict[ClaimStrength, int] = {
     ClaimStrength.ANECDOTE: 0,
@@ -170,18 +171,20 @@ def apply_governed_material_dependency_change(
         before=request.before,
         after=request.after,
     )
-    return {
-        "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
-        "claim_id": updated.claim_id,
-        "claim_version": updated.version,
-        "status": updated.status.value,
-        "material_changes": sorted(changed),
-        "correction_record_id": record_id,
-        "correction_digest": correction_digest,
-        "correction_chain_digest": state.correction_log.chain_digest(),
-        "dependency": dependency_payload,
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
+            "claim_id": updated.claim_id,
+            "claim_version": updated.version,
+            "status": updated.status.value,
+            "material_changes": sorted(changed),
+            "correction_record_id": record_id,
+            "correction_digest": correction_digest,
+            "correction_chain_digest": state.correction_log.chain_digest(),
+            "dependency": dependency_payload,
+            "qualified": False,
+        }
+    )
 
 
 def enforce_trial_visibility_for_aggregation(
@@ -197,11 +200,13 @@ def enforce_trial_visibility_for_aggregation(
             claim=claim,
             displaying_new_results=displaying_new_results,
         )
-    return {
-        **visibility,
-        "claim_checked": claim is not None,
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            **visibility,
+            "claim_checked": claim is not None,
+            "qualified": False,
+        }
+    )
 
 
 def consult_emergency_for_claim_strength(
@@ -219,13 +224,15 @@ def consult_emergency_for_claim_strength(
         else ClaimStrength(str(requested_strength).strip().lower())
     )
     if _STRENGTH_ORDER[strength] <= _STRENGTH_ORDER[ClaimStrength.OPERATIONAL]:
-        return {
-            "requirement_id": CLM008_REQUIREMENT_ID,
-            "requested_strength": strength.value,
-            "exception_required": False,
-            "authorized": True,
-            "qualified": False,
-        }
+        return finalize_unqualified_emit(
+            {
+                "requirement_id": CLM008_REQUIREMENT_ID,
+                "requested_strength": strength.value,
+                "exception_required": False,
+                "authorized": True,
+                "qualified": False,
+            }
+        )
     if registry is None or not registry.exceptions:
         raise EmergencyExceptionError(
             f"CLM-008 refuses {strength.value} claim without emergency exception registry",
@@ -257,15 +264,17 @@ def consult_emergency_for_claim_strength(
             f"{match.authorized_claim_strength.value} but {strength.value} was requested",
             reason="exceeds_authorized_strength",
         )
-    return {
-        "requirement_id": CLM008_REQUIREMENT_ID,
-        "requested_strength": strength.value,
-        "exception_id": exception_id,
-        "exception_required": True,
-        "authorized": True,
-        "within_evidence_bounds": bounds["within_evidence_bounds"],
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": CLM008_REQUIREMENT_ID,
+            "requested_strength": strength.value,
+            "exception_id": exception_id,
+            "exception_required": True,
+            "authorized": True,
+            "within_evidence_bounds": bounds["within_evidence_bounds"],
+            "qualified": False,
+        }
+    )
 
 
 def transition_claim_status_with_correction(
@@ -322,17 +331,19 @@ def transition_claim_status_with_correction(
         replacement_claim_version=replacement_version,
         recorded_at=recorded_at,
     )
-    return {
-        "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
-        "claim_id": updated.claim_id,
-        "claim_version": updated.version,
-        "previous_status": existing.status.value,
-        "status": updated.status.value,
-        "correction_record_id": record_id,
-        "correction_digest": correction_digest,
-        "correction_chain_digest": state.correction_log.chain_digest(),
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
+            "claim_id": updated.claim_id,
+            "claim_version": updated.version,
+            "previous_status": existing.status.value,
+            "status": updated.status.value,
+            "correction_record_id": record_id,
+            "correction_digest": correction_digest,
+            "correction_chain_digest": state.correction_log.chain_digest(),
+            "qualified": False,
+        }
+    )
 
 
 def build_claim_governance_report(
@@ -355,32 +366,34 @@ def build_claim_governance_report(
                 requirement_id=CLM005_REQUIREMENT_ID,
             )
         claims = [claim]
-    return {
-        "schema": "vulcan_continuum.claim_governance_report.v1",
-        "requirement_ids": [
-            CLM005_REQUIREMENT_ID,
-            CLM006_REQUIREMENT_ID,
-            CLM008_REQUIREMENT_ID,
-            CLM009_REQUIREMENT_ID,
-        ],
-        "registered_claim_count": len(state.registry.all_claims()),
-        "claims": [
-            {
-                "claim_id": c.claim_id,
-                "version": c.version,
-                "status": c.status.value,
-                "dependency_snapshot": state.get_dependency_snapshot(
-                    c.claim_id, c.version
-                ),
-            }
-            for c in claims
-        ],
-        "corrections": corrections_payload,
-        "active_emergency_exceptions": [
-            exc.exception_id for exc in state.emergency_registry.active()
-        ],
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "schema": "vulcan_continuum.claim_governance_report.v1",
+            "requirement_ids": [
+                CLM005_REQUIREMENT_ID,
+                CLM006_REQUIREMENT_ID,
+                CLM008_REQUIREMENT_ID,
+                CLM009_REQUIREMENT_ID,
+            ],
+            "registered_claim_count": len(state.registry.all_claims()),
+            "claims": [
+                {
+                    "claim_id": c.claim_id,
+                    "version": c.version,
+                    "status": c.status.value,
+                    "dependency_snapshot": state.get_dependency_snapshot(
+                        c.claim_id, c.version
+                    ),
+                }
+                for c in claims
+            ],
+            "corrections": corrections_payload,
+            "active_emergency_exceptions": [
+                exc.exception_id for exc in state.emergency_registry.active()
+            ],
+            "qualified": False,
+        }
+    )
 
 
 def refuse_governance_without_correction_link(

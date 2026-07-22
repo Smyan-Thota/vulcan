@@ -124,6 +124,7 @@ from vulcan_continuum.foundry.production_review import (
     refuse_production_case_without_review,
     require_production_derivation_review,
 )
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
 
 
 class ContinuumExperimentError(ValueError):
@@ -180,6 +181,14 @@ class ContinuumExperiment:
 
     def register(self) -> dict[str, Any]:
         """Validate preregistration, sampling, and BNM provenance before inspection."""
+        if self.claim_governance is None and not self.allow_without_claim_governance:
+            raise ContinuumExperimentError(
+                "ContinuumExperiment requires claim_governance for registration; "
+                "pass allow_without_claim_governance=True only for documented opt-in "
+                "non-claim experiment stubs",
+                reason="missing_claim_governance",
+                requirement_id=CLM005_REQUIREMENT_ID,
+            )
         reg = require_preregistration(self.registration)
         sampling = require_explicit_sampling_design(self.sampling_design)
         plan = require_declared_analysis_plan(self.analysis_plan)
@@ -201,11 +210,13 @@ class ContinuumExperiment:
         }
         if "bnm010" in bnm_payload:
             self._registered_gates[BNM010_REQUIREMENT_ID] = bnm_payload["bnm010"]
-        return {
-            "experiment_id": reg.experiment_id,
-            "registered": True,
-            "gates": list(self._registered_gates.keys()),
-        }
+        return finalize_unqualified_emit(
+            {
+                "experiment_id": reg.experiment_id,
+                "registered": True,
+                "gates": list(self._registered_gates.keys()),
+            }
+        )
 
     def inspect_outcomes(
         self,
@@ -342,7 +353,7 @@ class ContinuumExperiment:
 
         report["qualified"] = False
         report["status"] = "implemented_unqualified"
-        return report
+        return finalize_unqualified_emit(report)
 
     def _apply_claim_governance_gates(self) -> dict[str, Any]:
         """CLM-005/006/008/009 gates; required unless allow_without_claim_governance."""
@@ -558,7 +569,9 @@ def run_continuum_experiment(experiment: ContinuumExperiment) -> dict[str, Any]:
     registration = experiment.register()
     experiment.inspect_outcomes()
     report = experiment.build_report()
-    return {
-        "registration": registration,
-        "report": report,
-    }
+    return finalize_unqualified_emit(
+        {
+            "registration": registration,
+            "report": report,
+        }
+    )

@@ -7,7 +7,7 @@ remain. This module enumerates residual blockers; it does not clear them.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping, MutableMapping, Sequence
 
 # Keep ClaimStatus out of imports to avoid circular dependency with claims.py.
 _QUALIFIED_STATUS = "qualified"
@@ -164,6 +164,54 @@ def refuse_qualified_flag(
             reason="blockers_present",
             blockers=active,
         )
+
+
+def refuse_qualified_in_tree(
+    value: Any,
+    *,
+    blockers: Sequence[QualificationBlocker] | None = None,
+) -> None:
+    """Recursively refuse ``qualified: True`` anywhere in nested emit trees."""
+    if isinstance(value, Mapping):
+        refuse_qualified_flag(value, blockers=blockers)
+        for nested in value.values():
+            refuse_qualified_in_tree(nested, blockers=blockers)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            refuse_qualified_in_tree(item, blockers=blockers)
+
+
+def _force_unqualified_tree(value: Any) -> None:
+    """Force ``qualified=False`` and non-qualified status through nested dicts."""
+    if isinstance(value, MutableMapping):
+        if "qualified" in value:
+            value["qualified"] = False
+        status = value.get("status")
+        if isinstance(status, str) and status.strip().lower() == _QUALIFIED_STATUS:
+            value["status"] = "implemented_unqualified"
+        for nested in value.values():
+            _force_unqualified_tree(nested)
+    elif isinstance(value, list):
+        for item in value:
+            _force_unqualified_tree(item)
+
+
+def finalize_unqualified_emit(
+    payload: Mapping[str, Any],
+    *,
+    blockers: Sequence[QualificationBlocker] | None = None,
+    status: str = "implemented_unqualified",
+) -> dict[str, Any]:
+    """Seal an emit payload: refuse nested qualified slips, then force unqualified."""
+    result = dict(payload)
+    for key, value in result.items():
+        if key != "qualified":
+            refuse_qualified_in_tree(value, blockers=blockers)
+    result["qualified"] = False
+    if str(result.get("status", "")).strip().lower() == _QUALIFIED_STATUS:
+        result["status"] = status
+    _force_unqualified_tree(result)
+    return result
 
 
 def refuse_claim_qualified_transition(

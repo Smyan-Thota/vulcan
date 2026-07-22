@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+
 FOR006_REQUIREMENT_ID = "FOR-006"
 
 
@@ -92,14 +94,16 @@ def require_explicit_formal_limitations(
             proof_scope=str(limitations.get("proof_scope", "")),
         )
     )
-    return {
-        "requirement_id": FOR006_REQUIREMENT_ID,
-        "model_id": parsed.model_id,
-        "limitation_count": len(parsed.limitations),
-        "assumption_count": len(parsed.environmental_assumptions),
-        "proof_scope": parsed.proof_scope,
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": FOR006_REQUIREMENT_ID,
+            "model_id": parsed.model_id,
+            "limitation_count": len(parsed.limitations),
+            "assumption_count": len(parsed.environmental_assumptions),
+            "proof_scope": parsed.proof_scope,
+            "qualified": False,
+        }
+    )
 
 
 def refuse_model_proof_as_implementation_proof(
@@ -138,9 +142,11 @@ def refuse_model_proof_as_implementation_proof(
             + "; ".join(violations),
             reason="model_proof_overclaim",
         )
-    return {
-        "requirement_id": FOR006_REQUIREMENT_ID,
-        "model_id": model_id,
-        "claims_checked": len([t for t in texts if t.strip()]),
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": FOR006_REQUIREMENT_ID,
+            "model_id": model_id,
+            "claims_checked": len([t for t in texts if t.strip()]),
+            "qualified": False,
+        }
+    )

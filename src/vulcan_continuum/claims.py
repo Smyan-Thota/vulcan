@@ -22,7 +22,10 @@ from vulcan_continuum.evidence.observer_effect import (
     ObserverEffectArmResult,
     refuse_mixing_observer_effect_into_baseline,
 )
-from vulcan_continuum.qualification.readiness import refuse_claim_qualified_transition
+from vulcan_continuum.qualification.readiness import (
+    QualificationReadinessError,
+    refuse_claim_qualified_transition,
+)
 
 CLAIM_REGISTRY_SCHEMA = "vulcan_continuum.claim_registry.v1"
 DEFAULT_CLAIMS_DIR = Path("artifacts/continuum/claims")
@@ -96,6 +99,19 @@ class Claim(BaseModel):
             raise ClaimValidationError(
                 f"claim {self.claim_id}@{self.version} missing required fields: {', '.join(missing)}"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _refuse_qualified_status_without_readiness(self) -> Claim:
+        """Fail closed on direct Claim construction bypassing ClaimRegistry gates."""
+        try:
+            refuse_claim_qualified_transition(
+                claim_id=self.claim_id,
+                version=self.version,
+                new_status=self.status,
+            )
+        except QualificationReadinessError as exc:
+            raise ClaimValidationError(str(exc)) from exc
         return self
 
 

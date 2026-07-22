@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+
 FOR005_REQUIREMENT_ID = "FOR-005"
 
 REQUIRED_ASSURANCE_LINKS: frozenset[str] = frozenset(
@@ -89,9 +91,11 @@ def require_assurance_case_linkage(
             f"FOR-005 missing assurance links: {missing}",
             reason="incomplete_linkage",
         )
-    return {
-        "requirement_id": FOR005_REQUIREMENT_ID,
-        "case_id": parsed.case_id,
-        "links_present": sorted(present),
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": FOR005_REQUIREMENT_ID,
+            "case_id": parsed.case_id,
+            "links_present": sorted(present),
+            "qualified": False,
+        }
+    )

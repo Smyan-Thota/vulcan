@@ -216,10 +216,8 @@ def test_for001_lifecycle_tla_artifact_resolves() -> None:
 
 def test_experiment_requires_claim_governance_unless_opt_in() -> None:
     exp = _experiment()
-    exp.register()
-    exp.inspect_outcomes()
     with pytest.raises(ContinuumExperimentError, match="claim_governance"):
-        exp.build_report()
+        exp.register()
 
 
 def test_experiment_allow_without_claim_governance_opt_in() -> None:

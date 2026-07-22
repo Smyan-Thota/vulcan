@@ -431,6 +431,7 @@ def test_experiment_refuses_missing_bnm_provenance() -> None:
             multiple_comparison_method="none",
             adaptive_stopping_declared=False,
         ),
+        allow_without_claim_governance=True,
     )
     with pytest.raises(ContinuumExperimentError, match="BNM-001"):
         exp.register()

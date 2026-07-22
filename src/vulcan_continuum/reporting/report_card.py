@@ -52,6 +52,7 @@ from vulcan_continuum.human_factors.wording import (
     refuse_misleading_interface_wording,
 )
 from vulcan_continuum.human_factors.controls import HumanFactorsError
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
 from vulcan_continuum.evidence.qualified_api import (
     EVD014_REQUIREMENT_ID,
     QualifiedEvidenceError,
@@ -287,7 +288,7 @@ def build_claim_aggregation_report(
             claim_id=str(claim.get("claim_id", "")),
             version=str(claim.get("version", "")),
         )
-    return report
+    return finalize_unqualified_emit(report)
 
 
 def refuse_misleading_report_wording(
@@ -522,7 +523,7 @@ def build_trial_report_card(
             {**ep, "binary_label": binary_label, "label": binary_label}
         )
 
-    return card
+    return finalize_unqualified_emit(card)
 
 
 def render_report_card_html(card: Mapping[str, Any]) -> str:

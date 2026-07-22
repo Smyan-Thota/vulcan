@@ -7,6 +7,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping
 
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+
 FOR001_REQUIREMENT_ID = "FOR-001"
 FOR002_REQUIREMENT_ID = "FOR-002"
 
@@ -206,15 +208,17 @@ def require_independent_lifecycle_model(
             reason="empty_invariants",
             requirement_id=FOR001_REQUIREMENT_ID,
         )
-    return {
-        "requirement_id": FOR001_REQUIREMENT_ID,
-        "model_id": parsed.model_id,
-        "model_version": parsed.model_version,
-        "invariant_count": len(parsed.invariants),
-        "source_artifact": parsed.source_artifact,
-        "source_artifact_path": str(artifact_path),
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": FOR001_REQUIREMENT_ID,
+            "model_id": parsed.model_id,
+            "model_version": parsed.model_version,
+            "invariant_count": len(parsed.invariants),
+            "source_artifact": parsed.source_artifact,
+            "source_artifact_path": str(artifact_path),
+            "qualified": False,
+        }
+    )
 
 
 def require_minimum_lifecycle_coverage(
@@ -254,12 +258,14 @@ def require_minimum_lifecycle_coverage(
             reason="incomplete_coverage",
             requirement_id=FOR002_REQUIREMENT_ID,
         )
-    return {
-        "requirement_id": FOR002_REQUIREMENT_ID,
-        "model_id": parsed.model_id,
-        "topics_covered": sorted(covered),
-        "qualified": False,
-    }
+    return finalize_unqualified_emit(
+        {
+            "requirement_id": FOR002_REQUIREMENT_ID,
+            "model_id": parsed.model_id,
+            "topics_covered": sorted(covered),
+            "qualified": False,
+        }
+    )
 
 
 def build_default_lifecycle_model(
