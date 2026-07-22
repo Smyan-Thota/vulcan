@@ -1,22 +1,23 @@
 # STATUS
 
-Heartbeat (UTC): 2026-07-22T08:14:19Z  
+Heartbeat (UTC): 2026-07-22T08:33:51Z  
 Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 2 — Durable control (slice 2)**  
+Current wave: **Wave 3 — Foundry stubs + trial harness wired**  
 Loop: 15m armed
 
 ## Completed this tick
 
-- Isolation tiers, network default-deny, cancellation registry, required KillSwitch
-- Dual-agent: grok implement / composer review PASS
-- IDs: ISO-002/003/008, RUN-007 → implemented_unqualified
+- ContinuumTrialHarness wires evidence+runtime
+- Foundry ontology + all five population classes + prevalence
+- Review FAIL on EVL-002 → fixes (nested treatment reject, attestation on privilege, run_kind seal check)
+- Dual-agent PASS after remediation
 
 ## Next actions
 
-1. Wave 3 foundry stubs (fault ontology, clean negatives) OR EVD-004 tool event separation
-2. Wire runtime stubs into a Continuum trial harness skeleton
-3. Alternate: composer implement / grok review
+1. Detector interface stub (DGN-004/006 label-leakage exclusion)
+2. Repair ladder stub (RPR-001/002) with independent authorization
+3. Alternate: grok implement / composer review
 
 ## Blockers
 
-B-001/B-002 open. Residuals: stubs not wired to live execution path.
+B-001/B-002 open.

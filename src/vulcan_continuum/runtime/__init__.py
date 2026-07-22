@@ -16,6 +16,8 @@ from vulcan_continuum.runtime.capability_broker import (
     CapabilityBroker,
     PolicyDecision,
     PolicyReceipt,
+    PRIVILEGED_ACTIONS,
+    capability_request_digest,
 )
 from vulcan_continuum.runtime.idempotency import (
     DuplicateActivityDelivery,
@@ -69,12 +71,14 @@ __all__ = [
     "NetworkDestination",
     "PolicyDecision",
     "PolicyReceipt",
+    "PRIVILEGED_ACTIONS",
     "RunIsolationRegistration",
     "RunLifecycle",
     "RunState",
     "TaskRiskProfile",
     "TransitionError",
     "attest_actor_role",
+    "capability_request_digest",
     "minimum_tier_for_risk",
     "outcome_for_terminal_state",
     "profile_for_tier",

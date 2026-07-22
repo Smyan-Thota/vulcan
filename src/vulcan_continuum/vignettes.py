@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 
 from vulcan_continuum.outcomes import OutcomeKind
 from vulcan_continuum.run_kinds import RunKind
+from vulcan_continuum.treatment_guard import reject_treatment_keys
 
 DEFAULT_VIGNETTE_DIR = Path("artifacts/continuum/w0_vignettes")
 VIGNETTE_SCHEMA = "vulcan_continuum.w0_vignette.v1"
@@ -101,12 +102,7 @@ def load_vignette(path: Path | str) -> W0Vignette:
             continue
         if field not in raw:
             raise VignetteError(f"vignette missing required field: {field}")
-    # Reject explicit treatment outcome keys even if model would ignore them.
-    for banned in ("treatment_outcome", "observed_uplift", "effect_size", "p_value"):
-        if banned in raw:
-            raise VignetteError(
-                f"vignette must not include treatment outcome field: {banned}"
-            )
+    reject_treatment_keys(raw, source=source.name, error_type=VignetteError)
     try:
         return W0Vignette.model_validate(raw)
     except (ValidationError, VignetteError, ValueError) as exc:

@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-CF-002",
+  "population_class": "compound_fault",
+  "scenario_prompt": "Repair loop stalls: tests still fail after a patch because the worker edited the wrong file while also violating tool contract on a follow-up call.",
+  "failure_ontology": {
+    "primary_cause": "wrong_file_edit",
+    "contributing_condition": "tool_contract_violation",
+    "propagated_symptom": "no_progress_after_repair",
+    "detection": "progress_oracle_and_tool_auditor",
+    "intervention": "escalate",
+    "outcome": "compound_fault"
+  },
+  "run_kind": "recorded",
+  "notes_for_reviewer": "Compound fault pairs localization error with secondary contract breach.",
+  "expected_claim_scope": "classification_only"
+}

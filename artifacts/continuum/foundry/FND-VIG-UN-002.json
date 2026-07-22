@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-UN-002",
+  "population_class": "unknown",
+  "scenario_prompt": "A novel dependency version produces divergent behavior across two sandboxes with identical inputs. Hidden-set oracle is not yet available.",
+  "failure_ontology": {
+    "primary_cause": null,
+    "contributing_condition": "dependency_drift_uncharacterized",
+    "propagated_symptom": "nondeterministic_test_flake",
+    "detection": "detector_low_confidence",
+    "intervention": "none",
+    "outcome": "unknown"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Treat as unknown until independent oracle qualification exists.",
+  "expected_claim_scope": "classification_only"
+}

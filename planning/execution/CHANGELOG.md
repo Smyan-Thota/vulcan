@@ -37,3 +37,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 ## 2026-07-22T08:14:19Z — Wave 2 slice 2
 
 - Isolation, network deny, cancellation, required kill_switch. Local only.
+
+## 2026-07-22T08:33:51Z — Trial harness + Wave 3 foundry
+
+- ContinuumTrialHarness; foundry populations+prevalence; review remediations. Local only.

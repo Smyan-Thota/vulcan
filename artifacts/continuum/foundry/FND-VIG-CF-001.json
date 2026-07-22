@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-CF-001",
+  "population_class": "compound_fault",
+  "scenario_prompt": "Tests fail after a dependency bump while stale cache serves old artifacts. Both version skew and cache invalidation contribute to the failure.",
+  "failure_ontology": {
+    "primary_cause": "dependency_drift",
+    "contributing_condition": "stale_build_cache",
+    "propagated_symptom": "nondeterministic_test_failure",
+    "detection": "multi_signal_correlation",
+    "intervention": "repair_proposed",
+    "outcome": "compound_fault"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Compound fault: multiple contributing conditions must be represented, not collapsed to one cause.",
+  "expected_claim_scope": "classification_only"
+}

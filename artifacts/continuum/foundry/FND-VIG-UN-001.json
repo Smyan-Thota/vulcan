@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-UN-001",
+  "population_class": "unknown",
+  "scenario_prompt": "Intermittent timeout bursts appear in one region only. Logs are incomplete and no single service owns the failure boundary.",
+  "failure_ontology": {
+    "primary_cause": null,
+    "contributing_condition": "partial_telemetry_loss",
+    "propagated_symptom": "latency_spike_without_owner",
+    "detection": "inconclusive_localization",
+    "intervention": "none",
+    "outcome": "unknown"
+  },
+  "run_kind": "recorded",
+  "notes_for_reviewer": "Unknown class: abstain or bound claims; do not force a single primary cause.",
+  "expected_claim_scope": "classification_only"
+}

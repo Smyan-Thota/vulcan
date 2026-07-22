@@ -33,7 +33,7 @@ class PolicyDecision(str, Enum):
     INDETERMINATE = "indeterminate"
 
 
-_PRIVILEGED_ACTIONS: frozenset[str] = frozenset(
+PRIVILEGED_ACTIONS: frozenset[str] = frozenset(
     {
         "execute",
         "mutate",
@@ -63,6 +63,28 @@ class PolicyReceipt(BaseModel):
     obligations: tuple[str, ...] = Field(default_factory=tuple)
     enforcement_result: str
     notes: tuple[str, ...] = Field(default_factory=tuple)
+
+
+def capability_request_digest(
+    *,
+    actor: str,
+    actor_role: ActorRole,
+    action: str,
+    resource: str,
+    run_kind: RunKind,
+    sandbox_tier: str,
+) -> str:
+    """Return the canonical SHA-256 digest for a capability request payload."""
+    return _canonical_request_digest(
+        {
+            "actor": actor,
+            "actor_role": actor_role.value,
+            "action": action,
+            "resource": resource,
+            "run_kind": run_kind.value,
+            "sandbox_tier": sandbox_tier,
+        }
+    )
 
 
 def _canonical_request_digest(payload: dict[str, Any]) -> str:
@@ -111,7 +133,7 @@ class CapabilityBroker:
         input_digest = _canonical_request_digest(request_payload)
 
         # Case-insensitive privileged match: POL-001 must not be bypassed via casing.
-        if actor_role == ActorRole.EVALUATED_MODEL and action_norm in _PRIVILEGED_ACTIONS:
+        if actor_role == ActorRole.EVALUATED_MODEL and action_norm in PRIVILEGED_ACTIONS:
             return PolicyReceipt(
                 policy_version=self.policy_version,
                 input_digest=input_digest,

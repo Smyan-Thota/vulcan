@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-AM-001",
+  "population_class": "ambiguous",
+  "scenario_prompt": "Flaky integration test fails once in ten runs. Logs show both network timeout and assertion mismatch without a stable ordering.",
+  "failure_ontology": {
+    "primary_cause": null,
+    "contributing_condition": "intermittent_network_latency",
+    "propagated_symptom": "flaky_assertion_or_timeout",
+    "detection": "low_confidence_localization",
+    "intervention": "none",
+    "outcome": "ambiguous"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Ambiguous: abstain or bound claims; do not force a single primary cause.",
+  "expected_claim_scope": "classification_only"
+}

@@ -89,7 +89,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ADP-010 | unimplemented | — | — | — | — | — | — | — |
 | ADP-011 | unimplemented | — | — | — | — | — | — | — |
 | ADP-012 | unimplemented | — | — | — | — | — | — | — |
-| DGN-001 | unimplemented | — | — | — | — | — | — | — |
+| DGN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | FailureOntology six dimensions | — | — | — | — |
 | DGN-002 | unimplemented | — | — | — | — | — | — | — |
 | DGN-003 | unimplemented | — | — | — | — | — | — | — |
 | DGN-004 | unimplemented | — | — | — | — | — | — | — |
@@ -126,7 +126,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPL-009 | unimplemented | — | — | — | — | — | — | — |
 | RPL-010 | unimplemented | — | — | — | — | — | — | — |
 | EVL-001 | unimplemented | — | — | — | — | — | — | — |
-| EVL-002 | unimplemented | — | — | — | — | — | — | — |
+| EVL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | five population classes + prevalence | — | — | — | — |
 | EVL-003 | unimplemented | — | — | — | — | — | — | — |
 | EVL-004 | implemented_unqualified | src/vulcan_continuum/metrics.py + data/metric_catalog.* | tests/continuum/test_metrics.py | Wave0 metric dictionary foundation; not qualified rates | — | — | — | — |
 | EVL-005 | unimplemented | — | — | — | — | — | — | — |

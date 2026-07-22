@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-CN-003",
+  "population_class": "clean_negative",
+  "scenario_prompt": "Shadow-mode evaluation replays captured provider transcripts without mutation. Oracle checks match the preregistered baseline.",
+  "failure_ontology": {
+    "primary_cause": "none",
+    "contributing_condition": "shadow_replay_controls",
+    "propagated_symptom": "none",
+    "detection": "oracle_agrees_with_baseline",
+    "intervention": "none",
+    "outcome": "no_fault"
+  },
+  "run_kind": "shadow",
+  "notes_for_reviewer": "Shadow run must remain separate from executable populations (CLM-003).",
+  "expected_claim_scope": "classification_only"
+}

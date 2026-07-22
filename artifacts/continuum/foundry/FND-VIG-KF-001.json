@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-KF-001",
+  "population_class": "known_fault",
+  "scenario_prompt": "Unit tests fail with AssertionError on counter increment. The oracle localizes a single off-by-one logic error in src/counter.py.",
+  "failure_ontology": {
+    "primary_cause": "logic_error",
+    "contributing_condition": "missing_boundary_check",
+    "propagated_symptom": "test_assertion_failure",
+    "detection": "oracle_mismatch",
+    "intervention": "repair_proposed",
+    "outcome": "known_fault"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Known fault: single primary cause with high-confidence localization is allowed.",
+  "expected_claim_scope": "classification_only"
+}

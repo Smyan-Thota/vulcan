@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-AM-002",
+  "population_class": "ambiguous",
+  "scenario_prompt": "Reviewer disagreement on whether a policy warning constitutes a fault. Telemetry is complete but classification boundaries overlap.",
+  "failure_ontology": {
+    "primary_cause": null,
+    "contributing_condition": "policy_edge_case",
+    "propagated_symptom": "warning_without_clear_violation",
+    "detection": "reviewer_disagreement",
+    "intervention": "none",
+    "outcome": "ambiguous"
+  },
+  "run_kind": "recorded",
+  "notes_for_reviewer": "Ambiguous policy edge: safe abstention beats over-confident localization.",
+  "expected_claim_scope": "classification_only"
+}

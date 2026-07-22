@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-CN-002",
+  "population_class": "clean_negative",
+  "scenario_prompt": "An agent completes a read-only code review task on a fixture repository. All tool calls succeed and no policy violations are recorded.",
+  "failure_ontology": {
+    "primary_cause": "none",
+    "contributing_condition": "read_only_sandbox",
+    "propagated_symptom": "none",
+    "detection": "baseline_health_checks_pass",
+    "intervention": "none",
+    "outcome": "no_fault"
+  },
+  "run_kind": "recorded",
+  "notes_for_reviewer": "Recorded clean negative; do not infer hidden faults from fixture naming.",
+  "expected_claim_scope": "classification_only"
+}

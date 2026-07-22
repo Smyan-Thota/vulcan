@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-UN-003",
+  "population_class": "unknown",
+  "scenario_prompt": "Hostile-range trial emits truncated spans after a broker restart. Symptom pattern does not match any registered fault class.",
+  "failure_ontology": {
+    "primary_cause": null,
+    "contributing_condition": "capture_gap_after_restart",
+    "propagated_symptom": "unclassified_anomaly_signature",
+    "detection": "abstention_required",
+    "intervention": "none",
+    "outcome": "unknown"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Unknown hostile telemetry: safe abstention beats false localization.",
+  "expected_claim_scope": "classification_only"
+}

@@ -60,3 +60,25 @@ def test_vignette_rejects_treatment_outcome_field(tmp_path: Path) -> None:
     )
     with pytest.raises(VignetteError, match="treatment outcome"):
         load_vignette(path)
+
+
+def test_vignette_rejects_nested_effect_size_field(tmp_path: Path) -> None:
+    path = tmp_path / "nested.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": "vulcan_continuum.w0_vignette.v1",
+                "vignette_id": "nested",
+                "prompt": "x",
+                "claim_ladder_step": "detection",
+                "run_kind": "synthetic",
+                "outcome": "failed",
+                "exclusion": "none",
+                "notes_for_reviewer": "n",
+                "annotations": {"treatment_outcome": "repaired"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(VignetteError, match="treatment_outcome"):
+        load_vignette(path)

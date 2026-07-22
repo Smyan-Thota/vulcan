@@ -1,0 +1,17 @@
+{
+  "schema": "vulcan_continuum.foundry_vignette.v1",
+  "vignette_id": "FND-VIG-CN-001",
+  "population_class": "clean_negative",
+  "scenario_prompt": "A green CI pipeline runs unit tests against a stable main branch with no injected faults. Telemetry shows normal latency and zero error spikes.",
+  "failure_ontology": {
+    "primary_cause": "none",
+    "contributing_condition": "nominal_ci_environment",
+    "propagated_symptom": "none",
+    "detection": "no_anomaly_expected",
+    "intervention": "none",
+    "outcome": "no_fault"
+  },
+  "run_kind": "synthetic",
+  "notes_for_reviewer": "Clean negative: detectors should abstain or report no fault without inventing a primary cause.",
+  "expected_claim_scope": "classification_only"
+}
