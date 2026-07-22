@@ -140,10 +140,15 @@ def test_refuse_qualified_in_tree_catches_nested_true() -> None:
 
 
 def test_finalize_unqualified_emit_forces_false_and_refuses_nested_slips() -> None:
-    sealed = finalize_unqualified_emit({"qualified": True, "nested": {"qualified": False}})
-    assert sealed["qualified"] is False
+    # Top-level qualified=True must raise loudly (tick 31); nested still raises.
+    with pytest.raises(QualificationReadinessError, match="blockers"):
+        finalize_unqualified_emit({"qualified": True, "nested": {"qualified": False}})
     with pytest.raises(QualificationReadinessError, match="blockers"):
         finalize_unqualified_emit({"nested": {"qualified": True}})
+    sealed = finalize_unqualified_emit({"qualified": False, "nested": {"qualified": False}})
+    assert sealed["qualified"] is False
+    # Absent/non-qualified status is left alone; only "qualified" is rewritten.
+    assert sealed.get("status", "implemented_unqualified") != "qualified"
 
 
 def test_claim_direct_construction_refuses_qualified_status() -> None:

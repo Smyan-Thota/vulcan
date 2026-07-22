@@ -1,10 +1,19 @@
 """Qualification readiness gates (fail closed; no silent qualified flips)."""
 
+from vulcan_continuum.qualification.chaos_drills import (
+    NO_CHAOS_DRILLS_BLOCKER_ID,
+    ChaosDrillRecord,
+    ChaosDrillRegistry,
+    clear_no_chaos_drills_with_evidence,
+    readiness_still_blocked_after_recordings,
+    record_stub_chaos_drill,
+)
 from vulcan_continuum.qualification.readiness import (
     QualificationBlocker,
     QualificationReadinessError,
     assert_not_qualified,
     finalize_unqualified_emit,
+    is_qualified_attempt,
     qualification_blockers,
     refuse_claim_qualified_transition,
     refuse_qualified_flag,
@@ -12,11 +21,18 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 __all__ = [
+    "NO_CHAOS_DRILLS_BLOCKER_ID",
+    "ChaosDrillRecord",
+    "ChaosDrillRegistry",
     "QualificationBlocker",
     "QualificationReadinessError",
     "assert_not_qualified",
+    "clear_no_chaos_drills_with_evidence",
     "finalize_unqualified_emit",
+    "is_qualified_attempt",
     "qualification_blockers",
+    "readiness_still_blocked_after_recordings",
+    "record_stub_chaos_drill",
     "refuse_claim_qualified_transition",
     "refuse_qualified_flag",
     "refuse_qualified_in_tree",

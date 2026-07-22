@@ -114,6 +114,33 @@ class Claim(BaseModel):
             raise ClaimValidationError(str(exc)) from exc
         return self
 
+    @classmethod
+    def model_construct(
+        cls,
+        _fields_set: set[str] | None = None,
+        **values: Any,
+    ) -> Claim:
+        """Construct without pydantic validators, but still refuse QUALIFIED.
+
+        ``model_construct`` normally skips validators; this override closes that
+        bypass by calling the same readiness refuse used on construction.
+
+        ``ClaimRegistry.register`` / ``update_status`` remain the authoritative
+        qualification path; this guard is defense-in-depth only.
+        """
+        status = values.get("status", ClaimStatus.DRAFT)
+        claim_id = str(values.get("claim_id", "") or "<unknown>")
+        version = str(values.get("version", "") or "<unknown>")
+        try:
+            refuse_claim_qualified_transition(
+                claim_id=claim_id,
+                version=version,
+                new_status=status,
+            )
+        except QualificationReadinessError as exc:
+            raise ClaimValidationError(str(exc)) from exc
+        return super().model_construct(_fields_set=_fields_set, **values)
+
 
 class ClaimRegistry:
     """Versioned claim registry; every external claim must be registered (CLM-001)."""

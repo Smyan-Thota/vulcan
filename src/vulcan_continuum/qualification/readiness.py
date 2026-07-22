@@ -11,6 +11,8 @@ from typing import Any, Mapping, MutableMapping, Sequence
 
 # Keep ClaimStatus out of imports to avoid circular dependency with claims.py.
 _QUALIFIED_STATUS = "qualified"
+# Truthy forms that count as a qualified attempt (not only bool True).
+_TRUTHY_QUALIFIED_STRINGS = frozenset({"true", "1", "yes"})
 
 
 class QualificationReadinessError(ValueError):
@@ -26,6 +28,25 @@ class QualificationReadinessError(ValueError):
         super().__init__(message)
         self.reason = reason
         self.blockers = tuple(blockers)
+
+
+def is_qualified_attempt(value: Any) -> bool:
+    """Return True when ``value`` is a qualified-flag attempt (fail-closed).
+
+    Treats ``True``, ``1``, ``"true"`` / ``"True"``, and ``"1"`` / ``"yes"``
+    as attempts. ``False`` / ``None`` / other values are not.
+    """
+    if value is True:
+        return True
+    if value is False or value is None:
+        return False
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return value == 1
+    if isinstance(value, str):
+        return value.strip().lower() in _TRUTHY_QUALIFIED_STRINGS
+    return False
 
 
 @dataclass(frozen=True)
@@ -145,13 +166,17 @@ def refuse_qualified_flag(
     *,
     blockers: Sequence[QualificationBlocker] | None = None,
 ) -> None:
-    """Refuse ``qualified: True`` (or status qualified) while blockers remain."""
+    """Refuse ``qualified`` attempts (or status qualified) while blockers remain.
+
+    Loud fail-closed: truthy forms (``True``, ``1``, ``"true"``, ``"True"``)
+    raise when blockers are non-empty — they are never silently coerced.
+    """
     active = list(blockers) if blockers is not None else qualification_blockers()
     if payload is None:
         return
     qualified_flag = payload.get("qualified")
     status_raw = str(payload.get("status", "")).strip().lower()
-    wants_qualified = qualified_flag is True or status_raw in {
+    wants_qualified = is_qualified_attempt(qualified_flag) or status_raw in {
         "qualified",
         _QUALIFIED_STATUS,
     }
@@ -202,8 +227,15 @@ def finalize_unqualified_emit(
     blockers: Sequence[QualificationBlocker] | None = None,
     status: str = "implemented_unqualified",
 ) -> dict[str, Any]:
-    """Seal an emit payload: refuse nested qualified slips, then force unqualified."""
+    """Seal an emit payload: refuse qualified slips (top-level + nested), then force unqualified.
+
+    Top-level ``qualified`` truthy attempts fail closed (raise) while blockers
+    remain — they are not silently coerced to ``False``. Nested slips already
+    raise via ``refuse_qualified_in_tree``.
+    """
     result = dict(payload)
+    # Loud fail-closed on top-level qualified / status=qualified attempts first.
+    refuse_qualified_flag(result, blockers=blockers)
     for key, value in result.items():
         if key != "qualified":
             refuse_qualified_in_tree(value, blockers=blockers)

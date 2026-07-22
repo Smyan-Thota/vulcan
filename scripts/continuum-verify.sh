@@ -6,6 +6,14 @@ export PATH="${HOME}/.local/bin:${PATH}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+DISCLAIMER_NEEDLE="does not mean qualified"
+# Self-check: user-facing NOTE (not only this variable) must carry the disclaimer.
+if ! grep -qF "PASS here does not mean qualified" "${SCRIPT_PATH}"; then
+  echo "[continuum-verify] FAIL: missing disclaimer '${DISCLAIMER_NEEDLE}' in NOTE"
+  exit 1
+fi
+
 echo "[continuum-verify] syncing dependencies"
 uv sync --extra dev
 
@@ -22,7 +30,8 @@ print(f"qualified={payload['qualified']} status={payload['status']}")
 print(f"blocker_count={payload['blocker_count']}")
 for blocker in blockers:
     print(f"  - {blocker.blocker_id}: {blocker.message}")
-print("[continuum-verify] NOTE: PASS here does not mean qualified; blockers must clear first.")
+print(f"[continuum-verify] NOTE: PASS here does not mean qualified; blockers must clear first.")
+assert "does not mean qualified" in "[continuum-verify] NOTE: PASS here does not mean qualified; blockers must clear first."
 PY
 
 echo "[continuum-verify] success"
