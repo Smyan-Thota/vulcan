@@ -1,5 +1,12 @@
 """Wave 3 benchmark and fault foundry stubs."""
 
+from vulcan_continuum.foundry.benchmark_task import (
+    BNM001_REQUIREMENT_ID,
+    BenchmarkTask,
+    BenchmarkTaskError,
+    REQUIRED_BENCHMARK_TASK_FIELDS,
+    require_benchmark_task_metadata,
+)
 from vulcan_continuum.foundry.ontology import (
     FAILURE_ONTOLOGY_DIMENSIONS,
     FailureDimension,
@@ -28,6 +35,9 @@ from vulcan_continuum.foundry.vignettes import (
 )
 
 __all__ = [
+    "BNM001_REQUIREMENT_ID",
+    "BenchmarkTask",
+    "BenchmarkTaskError",
     "DEFAULT_FOUNDRY_VIGNETTE_DIR",
     "DEFAULT_PREVALENCE_PATH",
     "EVALUATION_POPULATION_CLASSES",
@@ -41,7 +51,9 @@ __all__ = [
     "FoundryVignetteError",
     "PopulationClass",
     "PrevalenceError",
+    "REQUIRED_BENCHMARK_TASK_FIELDS",
     "REQUIRED_FOUNDRY_VIGNETTE_FIELDS",
+    "require_benchmark_task_metadata",
     "load_foundry_prevalence",
     "load_foundry_vignette",
     "load_foundry_vignettes",

@@ -1,36 +1,35 @@
 # Continuum execution status
 
-Updated: 2026-07-22T12:46:52Z
+Updated: 2026-07-22T12:58:54Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–23: prior + **POL-007/008/012 harness wire, DGN-008/009/010/012, EVL-001/003/005/006/009**
+Wave 0–24: prior + **EVL-007/008/010..018, ContinuumExperiment, BNM-001**
 
 ## Active slice
-Tick 23 — PASS review → DGN-008/009/012 + EVL-001/003/005/006/009 `implemented_unqualified`
+Tick 24 — PASS review → EVL-007/008/010..018 + BNM-001 `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-grok implementer: approval/seal dimensions, DGN-010 harden, calibration/online/baseline, evaluation package
-- vulcan-composer reviewer: PASS (46 scoped); recommend IU; POL-007/008/012 + DGN-010 + EVL-004 strengthen; not qualified
+- vulcan-composer implementer: remaining EVL modules + experiment runner + BNM-001
+- vulcan-grok reviewer: PASS (28 scoped); recommend IU; ContinuumExperiment strengthens prior EVL; not qualified
 
 ## Next recommended slices
-1. EVL-007/008/010..018 remaining evaluation
-2. Wire evaluation package into release/experiment workflow
-3. CLM-005/006/008/009 + RUN/PRV remaining
-4. BNM baseline family
+1. BNM-002..009 benchmark family
+2. CLM-005/006/008/009 claim lifecycle
+3. RUN-006/010/012 + PRV remaining
+4. Wire BNM into ContinuumExperiment
 5. Keep dual-agent loop
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
 - No label leakage / population mixing
-- Approval not open-ended / action-bound
-- Task completion ≠ containment ≠ policy compliance
-- Unmarked telemetry ≠ TRUSTED
+- Preregistration before outcome inspection
+- Separate endpoints (no overall_success conflation)
+- Zero observed rare failures ≠ zero risk
 - Fixture repeats ≠ independent trials
-- Outcomes after preregistration
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers
