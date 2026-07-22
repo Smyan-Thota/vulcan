@@ -479,6 +479,7 @@ def test_experiment_registers_with_bnm001_bnm002() -> None:
         benchmark_tasks=(_task(),),
         access_policies=_access_policies(),
         claimed_access_set=AccessSetKind.PRIVATE_QUALIFICATION,
+        allow_without_claim_governance=True,
     )
     reg = exp.register()
     assert "BNM-001" in reg["gates"]

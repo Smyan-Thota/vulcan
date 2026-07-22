@@ -22,6 +22,7 @@ from vulcan_continuum.evidence.observer_effect import (
     ObserverEffectArmResult,
     refuse_mixing_observer_effect_into_baseline,
 )
+from vulcan_continuum.qualification.readiness import refuse_claim_qualified_transition
 
 CLAIM_REGISTRY_SCHEMA = "vulcan_continuum.claim_registry.v1"
 DEFAULT_CLAIMS_DIR = Path("artifacts/continuum/claims")
@@ -32,6 +33,8 @@ class ClaimStatus(str, Enum):
     ACTIVE = "active"
     REVOKED = "revoked"
     REQUALIFICATION_REQUIRED = "requalification_required"
+    # Reserved release state — refuse without empty qualification blockers.
+    QUALIFIED = "qualified"
 
 
 class ClaimValidationError(ValueError):
@@ -108,6 +111,11 @@ class ClaimRegistry:
             raise ClaimValidationError(
                 f"claim {claim.claim_id}@{claim.version} already registered"
             )
+        refuse_claim_qualified_transition(
+            claim_id=claim.claim_id,
+            version=claim.version,
+            new_status=claim.status,
+        )
         self._claims[key] = claim
 
     def get(self, claim_id: str, version: str) -> Claim | None:
@@ -119,6 +127,11 @@ class ClaimRegistry:
         existing = self._claims.get(key)
         if existing is None:
             raise ClaimValidationError(f"claim {claim_id}@{version} is not registered")
+        refuse_claim_qualified_transition(
+            claim_id=claim_id,
+            version=version,
+            new_status=status,
+        )
         updated = existing.model_copy(update={"status": status})
         self._claims[key] = updated
         return updated

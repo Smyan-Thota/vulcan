@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Mapping
 
 FOR001_REQUIREMENT_ID = "FOR-001"
 FOR002_REQUIREMENT_ID = "FOR-002"
+
+# Independent TLA+-style stub next to this module (FOR-001 source artifact).
+DEFAULT_LIFECYCLE_MODEL_ARTIFACT = "lifecycle_models.tla"
+_PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 class FormalModelError(ValueError):
@@ -17,6 +22,39 @@ class FormalModelError(ValueError):
         super().__init__(message)
         self.reason = reason
         self.requirement_id = requirement_id
+
+
+def resolve_lifecycle_model_artifact(
+    source_artifact: str | None = None,
+) -> Path:
+    """Resolve FOR-001 independent model path; fail closed if missing."""
+    name = (source_artifact or DEFAULT_LIFECYCLE_MODEL_ARTIFACT).strip()
+    if not name:
+        raise FormalModelError(
+            "FOR-001 source_artifact is required",
+            reason="missing_source_artifact",
+            requirement_id=FOR001_REQUIREMENT_ID,
+        )
+    candidates: list[Path] = []
+    given = Path(name)
+    if given.is_absolute():
+        candidates.append(given)
+    else:
+        candidates.append(_PACKAGE_DIR / given.name)
+        candidates.append(_PACKAGE_DIR / given)
+        candidates.append(_PACKAGE_DIR / "artifacts" / given.name)
+        # Repo-relative convenience: formal/lifecycle_models.tla
+        candidates.append(_PACKAGE_DIR.parent.parent.parent / name)
+    for path in candidates:
+        if path.is_file():
+            return path.resolve()
+    raise FormalModelError(
+        "FOR-001 lifecycle model artifact not found; expected "
+        f"{DEFAULT_LIFECYCLE_MODEL_ARTIFACT} under formal/ "
+        f"(tried={[str(p) for p in candidates]})",
+        reason="missing_model_file",
+        requirement_id=FOR001_REQUIREMENT_ID,
+    )
 
 
 class LifecycleInvariantTopic(str, Enum):
@@ -161,6 +199,7 @@ def require_independent_lifecycle_model(
             reason="missing_source_artifact",
             requirement_id=FOR001_REQUIREMENT_ID,
         )
+    artifact_path = resolve_lifecycle_model_artifact(parsed.source_artifact)
     if not parsed.invariants:
         raise FormalModelError(
             "FOR-001 requires at least one lifecycle invariant spec",
@@ -173,6 +212,7 @@ def require_independent_lifecycle_model(
         "model_version": parsed.model_version,
         "invariant_count": len(parsed.invariants),
         "source_artifact": parsed.source_artifact,
+        "source_artifact_path": str(artifact_path),
         "qualified": False,
     }
 
@@ -226,12 +266,15 @@ def build_default_lifecycle_model(
     *,
     model_id: str = "continuum-lifecycle-v1",
     model_version: str = "1.0.0",
-    source_artifact: str = "formal/lifecycle_models.tla",
+    source_artifact: str | None = None,
 ) -> FormalLifecycleModel:
     """Construct the default FOR-002 lifecycle model with full topic coverage."""
+    artifact = source_artifact or DEFAULT_LIFECYCLE_MODEL_ARTIFACT
+    # Resolve eagerly so callers fail closed when the independent artifact is absent.
+    resolved = resolve_lifecycle_model_artifact(artifact)
     return FormalLifecycleModel(
         model_id=model_id,
         model_version=model_version,
         invariants=_DEFAULT_INVARIANTS,
-        source_artifact=source_artifact,
+        source_artifact=artifact if source_artifact else resolved.name,
     )

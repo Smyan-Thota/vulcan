@@ -111,6 +111,10 @@ from vulcan_continuum.runtime.snapshot_policy import (
     fork_snapshot_payload,
     prepare_fork_snapshot,
 )
+from vulcan_continuum.runtime.seal_and_failover import (
+    SealImmutabilityError,
+    apply_seal_provenance_gates,
+)
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
 
 from vulcan_continuum.adapters.errors import AdapterRegistryError, ProviderFailoverError
@@ -242,6 +246,7 @@ class ContinuumTrialHarness:
     evidence_log: EvidenceLog | None = None
     sealed_manifest: BundleManifest | None = None
     policy_receipts: list[PolicyReceipt] = field(default_factory=list)
+    _seal_prv_gates: dict[str, Any] | None = field(default=None, repr=False)
     _registered_run_kind: RunKind | None = field(default=None, repr=False)
     _cancellation_bound_ms: int = 100
     treatment_branch_id: str = ""
@@ -1664,6 +1669,21 @@ class ContinuumTrialHarness:
             run_id=self.run_id,
             created_at=datetime.now(timezone.utc),
         ).seal()
+        # Always-on PRV-001/002 seal gates (cannot silently skip on production path).
+        # Do not append evidence after seal — gates are retained on the harness only.
+        try:
+            if manifest.manifest_digest is None:
+                raise TrialHarnessError("sealed manifest missing manifest_digest")
+            prv_gates = apply_seal_provenance_gates(
+                manifest.digest_payload(),
+                run_id=self.run_id,
+                seal_digest=manifest.manifest_digest,
+            )
+        except SealImmutabilityError as exc:
+            raise TrialHarnessError(
+                f"seal gate provenance failed: {exc} (PRV-001/002)"
+            ) from exc
+        self._seal_prv_gates = prv_gates
         manifest.save(self.bundle_dir)
 
         verification = DisconnectedVerifier().verify(self.bundle_dir)

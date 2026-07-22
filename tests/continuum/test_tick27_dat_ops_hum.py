@@ -679,6 +679,7 @@ def _experiment_base(**overrides: object) -> ContinuumExperiment:
             ),
         ),
         "claimed_access_set": AccessSetKind.PRIVATE_QUALIFICATION,
+        "allow_without_claim_governance": True,
     }
     base.update(overrides)
     return ContinuumExperiment(**base)  # type: ignore[arg-type]

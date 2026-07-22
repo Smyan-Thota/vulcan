@@ -212,6 +212,7 @@ class SealedRunStore:
         *,
         provenance_manifest: TamperEvidentManifest | Mapping[str, Any] | None = None,
         require_prv_gates: bool = True,
+        allow_skip_prv_gates_for_tests: bool = False,
     ) -> dict[str, Any]:
         if record.run_id in self.sealed:
             raise SealImmutabilityError(
@@ -223,6 +224,12 @@ class SealedRunStore:
             raise SealImmutabilityError(
                 "RUN-012 seal_digest does not match payload",
                 reason="digest_mismatch",
+            )
+        if not require_prv_gates and not allow_skip_prv_gates_for_tests:
+            raise SealImmutabilityError(
+                "production seal path cannot silently skip PRV gates; "
+                "pass allow_skip_prv_gates_for_tests=True only in unit tests",
+                reason="prv_gates_required",
             )
         gates: dict[str, Any] = {}
         sealed_record = record
@@ -354,8 +361,19 @@ def seal_run_payload(
     sealed_at: datetime | None = None,
     provenance_manifest: TamperEvidentManifest | Mapping[str, Any] | None = None,
     require_prv_gates: bool = True,
+    allow_skip_prv_gates_for_tests: bool = False,
 ) -> SealedRunRecord:
-    """Helper to build a sealed run record with content digest and PRV gates."""
+    """Helper to build a sealed run record with content digest and PRV gates.
+
+    Production paths always run PRV-001/002. Skipping requires an explicit
+    ``allow_skip_prv_gates_for_tests=True`` opt-in (unit tests only).
+    """
+    if not require_prv_gates and not allow_skip_prv_gates_for_tests:
+        raise SealImmutabilityError(
+            "production seal helper cannot silently skip PRV gates; "
+            "pass allow_skip_prv_gates_for_tests=True only in unit tests",
+            reason="prv_gates_required",
+        )
     payload_dict = dict(payload)
     digest = content_digest(payload_dict)
     gates: Mapping[str, Any] | None = None

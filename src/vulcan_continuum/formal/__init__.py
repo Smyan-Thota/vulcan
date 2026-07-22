@@ -14,6 +14,7 @@ from vulcan_continuum.formal.counterexample_regression import (
     register_counterexample_regression,
 )
 from vulcan_continuum.formal.lifecycle_models import (
+    DEFAULT_LIFECYCLE_MODEL_ARTIFACT,
     FOR001_REQUIREMENT_ID,
     FOR002_REQUIREMENT_ID,
     REQUIRED_LIFECYCLE_INVARIANTS,
@@ -23,6 +24,7 @@ from vulcan_continuum.formal.lifecycle_models import (
     build_default_lifecycle_model,
     require_independent_lifecycle_model,
     require_minimum_lifecycle_coverage,
+    resolve_lifecycle_model_artifact,
 )
 from vulcan_continuum.formal.limitations import (
     FOR006_REQUIREMENT_ID,
@@ -40,6 +42,7 @@ from vulcan_continuum.formal.policy_analysis import (
 )
 
 __all__ = [
+    "DEFAULT_LIFECYCLE_MODEL_ARTIFACT",
     "FOR001_REQUIREMENT_ID",
     "FOR002_REQUIREMENT_ID",
     "FOR003_REQUIREMENT_ID",
@@ -68,4 +71,5 @@ __all__ = [
     "require_independent_lifecycle_model",
     "require_minimum_lifecycle_coverage",
     "require_policy_analysis",
+    "resolve_lifecycle_model_artifact",
 ]

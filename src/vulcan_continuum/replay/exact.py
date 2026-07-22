@@ -8,9 +8,11 @@ from typing import Any, Callable, Mapping, Sequence
 
 from vulcan_continuum.evidence.bundle import BundleManifest, BundleVerificationError
 from vulcan_continuum.evidence.log import EvidenceLog, EvidenceLogError
+from vulcan_continuum.evidence.sandbox_effects import SANDBOX_SIDE_EFFECT_EVENT
 from vulcan_continuum.replay.equivalence import (
     EquivalenceDeclaration,
     EquivalenceDimension,
+    EquivalenceError,
     refuse_global_equivalence_claim,
     require_per_dimension_equivalence,
 )
@@ -22,6 +24,15 @@ from vulcan_continuum.replay.side_effects import (
 )
 
 CAPTURED_RESPONSE_EVENT_TYPE = "provider.response.captured"
+
+_DECLARED_SIDE_EFFECT_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        SANDBOX_SIDE_EFFECT_EVENT,
+        "sandbox.side_effect.observed",
+        "external.side_effect.declared",
+        "replay.side_effect.declared",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -81,18 +92,34 @@ class ExactReplayEngine:
         manifest, log = self._resolve_inputs(bundle_or_log)
         self._assert_evidence_complete(manifest, log)
 
+        declared_effect_ids = _declared_effect_ids_from_log(log)
+        effect_ids = list(required_effect_ids)
+        for eid in declared_effect_ids:
+            if eid not in effect_ids:
+                effect_ids.append(eid)
+
         side_effect_audit: dict[str, Any] | None = None
-        if side_effect_plan is not None or required_effect_ids:
+        if side_effect_plan is not None or effect_ids:
+            # Default-require plan when side effects are declared in evidence.
             side_effect_audit = require_replay_side_effects_safe(
                 side_effect_plan,
-                required_effect_ids=required_effect_ids,
+                required_effect_ids=effect_ids,
             )
 
         equivalence_audit: dict[str, Any] | None = None
-        if equivalence_declaration is not None or required_equivalence_dimensions:
+        dims = list(required_equivalence_dimensions)
+        # When side effects are declared, require per-dimension equivalence
+        # (fail closed — no silent global equivalence assumption).
+        if declared_effect_ids and equivalence_declaration is None and not dims:
+            raise EquivalenceError(
+                "RPL-007 requires per-dimension equivalence declaration when "
+                "external side effects are declared for exact replay",
+                reason="missing_equivalence_for_declared_effects",
+            )
+        if equivalence_declaration is not None or dims:
             equivalence_audit = require_per_dimension_equivalence(
                 equivalence_declaration,
-                required_dimensions=required_equivalence_dimensions,
+                required_dimensions=dims,
             )
 
         captured = _extract_captured_responses(log)
@@ -204,6 +231,37 @@ def _run_id_from_log(log: EvidenceLog) -> str:
     if not log.records:
         return ""
     return log.records[0].envelope.run_id
+
+
+def _declared_effect_ids_from_log(log: EvidenceLog) -> list[str]:
+    """Collect external side-effect ids declared in evidence (RPL-006 hot path)."""
+    found: list[str] = []
+    seen: set[str] = set()
+    for record in log.records:
+        envelope = record.envelope
+        event_type = str(envelope.event_type)
+        payload = envelope.payload if isinstance(envelope.payload, Mapping) else {}
+        candidates: list[str] = []
+        if event_type in _DECLARED_SIDE_EFFECT_EVENT_TYPES:
+            eid = str(payload.get("effect_id", "")).strip()
+            if eid:
+                candidates.append(eid)
+        raw_list = payload.get("declared_side_effects") or payload.get(
+            "external_side_effects"
+        )
+        if isinstance(raw_list, Sequence) and not isinstance(raw_list, (str, bytes)):
+            for item in raw_list:
+                if isinstance(item, Mapping):
+                    eid = str(item.get("effect_id", "")).strip()
+                else:
+                    eid = str(item).strip()
+                if eid:
+                    candidates.append(eid)
+        for eid in candidates:
+            if eid not in seen:
+                seen.add(eid)
+                found.append(eid)
+    return found
 
 
 def _extract_captured_responses(log: EvidenceLog) -> list[CapturedProviderResponse]:

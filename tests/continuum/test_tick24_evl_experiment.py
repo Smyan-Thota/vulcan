@@ -268,6 +268,7 @@ def _full_experiment(*, primary_study: bool = True) -> ContinuumExperiment:
             ),
         ),
         claimed_access_set=AccessSetKind.PRIVATE_QUALIFICATION,
+        allow_without_claim_governance=True,
     )
 
 

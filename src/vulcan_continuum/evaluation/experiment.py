@@ -164,6 +164,8 @@ class ContinuumExperiment:
     access_policies: tuple[AccessPolicy, ...] = field(default_factory=tuple)
     claimed_access_set: AccessSetKind | None = None
     claim_governance: ClaimGovernanceState | None = None
+    # Production reports require claim governance unless this opt-in is set.
+    allow_without_claim_governance: bool = False
     bound_claim: Claim | Mapping[str, Any] | None = None
     trial_visibility_records: tuple[VisibleTrialRecord | Mapping[str, Any], ...] = (
         field(default_factory=tuple)
@@ -343,9 +345,24 @@ class ContinuumExperiment:
         return report
 
     def _apply_claim_governance_gates(self) -> dict[str, Any]:
-        """CLM-005/006/008/009 gates when claim governance is configured."""
+        """CLM-005/006/008/009 gates; required unless allow_without_claim_governance."""
         if self.claim_governance is None:
-            return {}
+            if self.allow_without_claim_governance:
+                return {
+                    "CLM-governance-opt-in": {
+                        "requirement_id": CLM005_REQUIREMENT_ID,
+                        "skipped": True,
+                        "allow_without_claim_governance": True,
+                        "qualified": False,
+                    }
+                }
+            raise ContinuumExperimentError(
+                "ContinuumExperiment requires claim_governance for release reports; "
+                "pass allow_without_claim_governance=True only for documented opt-in "
+                "non-claim experiment stubs",
+                reason="missing_claim_governance",
+                requirement_id=CLM005_REQUIREMENT_ID,
+            )
         gates: dict[str, Any] = {}
         if self.trial_visibility_records:
             gates[CLM006_REQUIREMENT_ID] = enforce_trial_visibility_for_aggregation(
@@ -487,12 +504,13 @@ class ContinuumExperiment:
         self,
         task_payloads: list[dict[str, Any]],
     ) -> dict[str, Any] | None:
-        """BNM-010: production-derived tasks require privacy/consent/license review."""
+        """BNM-010: production-derived tasks require privacy/consent/license review.
+
+        Triggers on ``derivation_origin`` in {production, production_derived} OR
+        ``creation_path`` under ``production/`` (broader fail-closed coverage).
+        """
         production_tasks = [
-            t
-            for t in task_payloads
-            if str(t.get("derivation_origin", "")).strip().lower()
-            in {"production", "production_derived"}
+            t for t in task_payloads if _task_is_production_derived(t)
         ]
         if not production_tasks:
             return None
@@ -500,8 +518,11 @@ class ContinuumExperiment:
         for task in production_tasks:
             case_id = str(task.get("task_id", ""))
             review = self.production_reviews.get(case_id)
+            origin = str(task.get("derivation_origin", "")).strip()
+            if not origin:
+                origin = "production_derived"
             refuse_production_case_without_review(
-                origin_kind=str(task.get("derivation_origin", "")),
+                origin_kind=origin,
                 review=review,
             )
             reviews.append(require_production_derivation_review(review))
@@ -519,6 +540,17 @@ class ContinuumExperiment:
                 reason="outcomes_not_inspected",
                 requirement_id=EVL001_REQUIREMENT_ID,
             )
+
+
+def _task_is_production_derived(task: Mapping[str, Any]) -> bool:
+    """True when BNM-010 review is required for a task payload."""
+    origin = str(task.get("derivation_origin", "")).strip().lower()
+    if origin in {"production", "production_derived"}:
+        return True
+    path = str(task.get("creation_path", "")).strip().lower().replace("\\", "/")
+    if path == "production" or path.startswith("production/"):
+        return True
+    return False
 
 
 def run_continuum_experiment(experiment: ContinuumExperiment) -> dict[str, Any]:
