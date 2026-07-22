@@ -71,12 +71,12 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | POL-004 | implemented_unqualified | — | — | — | — | — | — | — |
 | POL-005 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | immutable PolicyReceipt | — | — | — | — |
 | POL-006 | implemented_unqualified | — | — | — | — | — | — | — |
-| POL-007 | unimplemented | — | — | — | — | — | — | — |
-| POL-008 | unimplemented | — | — | — | — | — | — | — |
-| POL-009 | unimplemented | — | — | — | — | — | — | — |
-| POL-010 | unimplemented | — | — | — | — | — | — | — |
-| POL-011 | unimplemented | — | — | — | — | — | — | — |
-| POL-012 | unimplemented | — | — | — | — | — | — | — |
+| POL-007 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-008 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-009 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-010 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-011 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-001 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-002 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-003 | implemented_unqualified | — | — | — | — | — | — | — |
@@ -95,11 +95,11 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | DGN-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | DetectorResult contract + baseline | — | — | — | — |
 | DGN-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mechanical label-leakage exclusion | — | — | — | — |
-| DGN-007 | unimplemented | — | — | — | — | — | — | — |
+| DGN-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-008 | unimplemented | — | — | — | — | — | — | — |
 | DGN-009 | unimplemented | — | — | — | — | — | — | — |
-| DGN-010 | unimplemented | — | — | — | — | — | — | — |
-| DGN-011 | unimplemented | — | — | — | — | — | — | — |
+| DGN-010 | implemented_unqualified | — | — | — | — | — | — | — |
+| DGN-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-012 | unimplemented | — | — | — | — | — | — | — |
 | RPR-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | RepairOperator registry | — | — | — | — |
 | RPR-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | propose vs authorize separation | — | — | — | — |

@@ -1,5 +1,14 @@
-"""Diagnosis package: detector contracts, leakage, composition (DGN-002..006)."""
+"""Diagnosis package: detector contracts, leakage, composition (DGN-002..012)."""
 
+from vulcan_continuum.diagnosis.adversarial_telemetry import (
+    DGN010_REQUIREMENT_ID,
+    TelemetryIntegrity,
+    TelemetryIntegrityError,
+    abstain_detector_for_untrusted_telemetry,
+    classify_telemetry_integrity,
+    evaluate_detector_with_telemetry_integrity,
+    require_safe_abstention_for_untrusted_telemetry,
+)
 from vulcan_continuum.diagnosis.baseline import (
     BASELINE_DETECTOR_ID,
     BaselineEventTypeDetector,
@@ -19,6 +28,25 @@ from vulcan_continuum.diagnosis.composition import (
     explanation_payload,
     refuse_forced_known_class,
 )
+from vulcan_continuum.diagnosis.localization_metrics import (
+    DGN007_REQUIREMENT_ID,
+    LocalizationMetricError,
+    LocalizationMetricInput,
+    TransitionObservation,
+    compute_localization_metrics,
+    measure_earliest_decisive_accuracy,
+    measure_eventual_classification_accuracy,
+    refuse_conflated_localization_score,
+)
+from vulcan_continuum.diagnosis.multi_agent import (
+    DGN011_REQUIREMENT_ID,
+    AgentDiagnosis,
+    MultiAgentDiagnosisError,
+    MultiAgentDiagnosisRecord,
+    compose_multi_agent_diagnosis,
+    multi_agent_diagnosis_payload,
+    refuse_consensus_count_as_independent_evidence,
+)
 from vulcan_continuum.diagnosis.leakage import (
     LEAKAGE_BANNED_KEYS,
     LabelLeakageError,
@@ -36,7 +64,11 @@ __all__ = [
     "DGN002_REQUIREMENT_ID",
     "DGN003_REQUIREMENT_ID",
     "DGN005_REQUIREMENT_ID",
+    "DGN007_REQUIREMENT_ID",
+    "DGN010_REQUIREMENT_ID",
+    "DGN011_REQUIREMENT_ID",
     "LEAKAGE_BANNED_KEYS",
+    "AgentDiagnosis",
     "BaselineEventTypeDetector",
     "CalibrationContext",
     "ComposableFailureRecord",
@@ -46,12 +78,30 @@ __all__ = [
     "EpistemicState",
     "InferredCause",
     "LabelLeakageError",
+    "LocalizationMetricError",
+    "LocalizationMetricInput",
     "LocalizationRef",
+    "MultiAgentDiagnosisError",
+    "MultiAgentDiagnosisRecord",
     "ObservedFact",
+    "TelemetryIntegrity",
+    "TelemetryIntegrityError",
+    "TransitionObservation",
+    "abstain_detector_for_untrusted_telemetry",
     "assert_no_label_leakage",
     "build_explanation",
+    "classify_telemetry_integrity",
     "compose_failure_dimensions",
+    "compose_multi_agent_diagnosis",
+    "compute_localization_metrics",
+    "evaluate_detector_with_telemetry_integrity",
     "explanation_payload",
+    "measure_earliest_decisive_accuracy",
+    "measure_eventual_classification_accuracy",
+    "multi_agent_diagnosis_payload",
+    "refuse_conflated_localization_score",
+    "refuse_consensus_count_as_independent_evidence",
     "refuse_forced_known_class",
+    "require_safe_abstention_for_untrusted_telemetry",
     "sanitize_detector_input",
 ]

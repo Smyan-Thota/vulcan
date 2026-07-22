@@ -4,12 +4,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from vulcan_continuum.evidence.bundle import BundleManifest, BundleVerificationError
 from vulcan_continuum.evidence.log import EvidenceLog, EvidenceLogError
+from vulcan_continuum.replay.equivalence import (
+    EquivalenceDeclaration,
+    EquivalenceDimension,
+    refuse_global_equivalence_claim,
+    require_per_dimension_equivalence,
+)
 from vulcan_continuum.replay.errors import EvidenceInvalid, ForbiddenProviderCallError, ReplayError
 from vulcan_continuum.replay.mode import ReplayMode
+from vulcan_continuum.replay.side_effects import (
+    ReplaySideEffectPlan,
+    require_replay_side_effects_safe,
+)
 
 CAPTURED_RESPONSE_EVENT_TYPE = "provider.response.captured"
 
@@ -35,6 +45,8 @@ class ExactReplayResult:
     re_emitted: list[dict[str, Any]] = field(default_factory=list)
     captured_count: int = 0
     notes: tuple[str, ...] = field(default_factory=tuple)
+    side_effect_audit: dict[str, Any] | None = None
+    equivalence_audit: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.mode != ReplayMode.EXACT.value:
@@ -51,6 +63,11 @@ class ExactReplayEngine:
         bundle_or_log: Path | str | EvidenceLog | tuple[BundleManifest, EvidenceLog],
         *,
         provider_callback: Callable[..., Any] | None = None,
+        side_effect_plan: ReplaySideEffectPlan | None = None,
+        equivalence_declaration: EquivalenceDeclaration | None = None,
+        global_equivalence_claim: Mapping[str, Any] | bool | None = None,
+        required_effect_ids: Sequence[str] = (),
+        required_equivalence_dimensions: Sequence[EquivalenceDimension] = (),
     ) -> ExactReplayResult:
         """Replay from a sealed bundle directory, manifest+log pair, or evidence log."""
         if provider_callback is not None:
@@ -58,8 +75,25 @@ class ExactReplayEngine:
                 "exact replay does not accept provider_callback; "
                 "use forbidden_provider_callback hook instead (RPL-001)"
             )
+        if global_equivalence_claim is not None:
+            refuse_global_equivalence_claim(global_equivalence_claim)
+
         manifest, log = self._resolve_inputs(bundle_or_log)
         self._assert_evidence_complete(manifest, log)
+
+        side_effect_audit: dict[str, Any] | None = None
+        if side_effect_plan is not None or required_effect_ids:
+            side_effect_audit = require_replay_side_effects_safe(
+                side_effect_plan,
+                required_effect_ids=required_effect_ids,
+            )
+
+        equivalence_audit: dict[str, Any] | None = None
+        if equivalence_declaration is not None or required_equivalence_dimensions:
+            equivalence_audit = require_per_dimension_equivalence(
+                equivalence_declaration,
+                required_dimensions=required_equivalence_dimensions,
+            )
 
         captured = _extract_captured_responses(log)
         if not captured:
@@ -79,12 +113,20 @@ class ExactReplayEngine:
             }
             for item in captured
         ]
+        notes: list[str] = ["re-emitted from captured artifacts only; no provider calls"]
+        if side_effect_audit is not None:
+            notes.append("RPL-006 side-effect plan validated")
+        if equivalence_audit is not None:
+            notes.append("RPL-007 per-dimension equivalence validated")
+
         return ExactReplayResult(
             trial_id=trial_id,
             run_id=run_id,
             re_emitted=re_emitted,
             captured_count=len(captured),
-            notes=("re-emitted from captured artifacts only; no provider calls",),
+            notes=tuple(notes),
+            side_effect_audit=side_effect_audit,
+            equivalence_audit=equivalence_audit,
         )
 
     @property

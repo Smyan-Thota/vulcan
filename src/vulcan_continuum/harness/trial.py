@@ -127,6 +127,21 @@ from vulcan_continuum.evidence.runtime_emit import (
     AdapterEvidenceContext,
     EvidenceCallback,
 )
+from vulcan_continuum.policies.evaluation import (
+    PolicyEvaluationError,
+    PolicyInput,
+    evaluate_policy_fail_closed,
+    require_complete_policy_input,
+)
+from vulcan_continuum.policies.emergency import (
+    EmergencyDenyRegistry,
+    require_no_emergency_deny,
+)
+from vulcan_continuum.replay.equivalence import (
+    EquivalenceDeclaration,
+    EquivalenceDimension,
+)
+from vulcan_continuum.replay.errors import ReplayError
 from vulcan_continuum.replay.exact import (
     CAPTURED_RESPONSE_EVENT_TYPE,
     ExactReplayEngine,
@@ -241,6 +256,8 @@ class ContinuumTrialHarness:
     )
     _secret_lease: SecretLease | None = field(default=None, repr=False)
     _security_campaign: ContinuousSecurityCampaign | None = field(default=None, repr=False)
+    _emergency_deny_registry: EmergencyDenyRegistry | None = field(default=None, repr=False)
+    _policy_relevant_history: tuple[str, ...] = field(default_factory=tuple, repr=False)
 
     @property
     def trial_id(self) -> str:
@@ -588,11 +605,29 @@ class ContinuumTrialHarness:
         )
         return handle
 
+    def attach_emergency_deny_registry(self, registry: EmergencyDenyRegistry) -> None:
+        """Attach POL-011 emergency deny registry evaluated before provider paths."""
+        self._emergency_deny_registry = registry
+
+    def set_policy_relevant_history(self, history: Sequence[str]) -> None:
+        """Declare relevant history for POL-003 policy input."""
+        self._policy_relevant_history = tuple(str(h) for h in history)
+
     def run_exact_replay(
         self,
         engine: ExactReplayEngine | None = None,
+        *,
+        side_effect_plan: ReplaySideEffectPlan | None = None,
+        equivalence_declaration: EquivalenceDeclaration | None = None,
+        required_effect_ids: Sequence[str] = (),
+        required_equivalence_dimensions: Sequence[EquivalenceDimension] = (),
     ) -> ExactReplayResult:
-        """Re-emit captured provider responses from evidence; no new provider calls (RPL-001)."""
+        """Re-emit captured provider responses from evidence; no new provider calls (RPL-001).
+
+        When external side effects are reused, ``side_effect_plan`` MUST declare
+        stubbed/sandboxed/authorized dispositions (RPL-006). When equivalence is
+        claimed, ``equivalence_declaration`` MUST be per-dimension (RPL-007).
+        """
         self._assert_running()
         if self.evidence_log is None:
             raise TrialHarnessError("evidence log is not initialized")
@@ -601,7 +636,16 @@ class ContinuumTrialHarness:
             self.begin_exact_replay()
 
         replay_engine = engine or ExactReplayEngine()
-        result = replay_engine.replay(self.evidence_log)
+        try:
+            result = replay_engine.replay(
+                self.evidence_log,
+                side_effect_plan=side_effect_plan,
+                equivalence_declaration=equivalence_declaration,
+                required_effect_ids=required_effect_ids,
+                required_equivalence_dimensions=required_equivalence_dimensions,
+            )
+        except (ReplayError, ValueError) as exc:
+            raise TrialHarnessError(str(exc)) from exc
         replay_cards = replay_result_to_trial_cards(result)
         self._trial_result_cards.extend(replay_cards)
         self._append_event(
@@ -612,6 +656,8 @@ class ContinuumTrialHarness:
                 "captured_count": result.captured_count,
                 "ADAPTER_MODE": "replay_emulated",
                 "re_emitted_count": len(result.re_emitted),
+                "rpl006_validated": result.side_effect_audit is not None,
+                "rpl007_validated": result.equivalence_audit is not None,
             },
         )
         return result
@@ -1129,13 +1175,25 @@ class ContinuumTrialHarness:
         action: str,
         resource: str,
         attestation: ActorRoleAttestation | None = None,
+        task_purpose: str | None = None,
+        workload_identity: str | None = None,
+        tenant: str | None = None,
+        relevant_history: Sequence[str] | None = None,
+        policy_evaluation_error: BaseException | None = None,
+        policy_timed_out: bool = False,
     ) -> PolicyReceipt:
-        """Evaluate a privileged action via ``CapabilityBroker`` before effect."""
+        """Evaluate a privileged action via ``CapabilityBroker`` before effect.
+
+        Builds complete POL-003 policy input and evaluates via POL-006
+        fail-closed wrapper for privileged actions. POL-011 emergency deny
+        is checked before model/provider routing.
+        """
         self._assert_running()
         self._assert_kill_not_engaged()
         self._assert_not_cancelled(target=CancellationTarget.PENDING_POLICY)
 
         action_norm = action.strip().lower()
+        privileged = action_norm in PRIVILEGED_ACTIONS
         input_digest = capability_request_digest(
             actor=actor,
             actor_role=actor_role,
@@ -1144,7 +1202,55 @@ class ContinuumTrialHarness:
             run_kind=self.run_kind,
             sandbox_tier=self.isolation.isolation_tier.value,
         )
-        if action_norm in PRIVILEGED_ACTIONS and actor_role is not ActorRole.EVALUATED_MODEL:
+
+        resolved_workload = (
+            workload_identity.strip()
+            if workload_identity and workload_identity.strip()
+            else self.intent.population
+        )
+        resolved_tenant = (
+            tenant.strip()
+            if tenant and tenant.strip()
+            else self.intent.metadata.get("tenant", self.intent.environment)
+        )
+        resolved_purpose = (
+            task_purpose.strip()
+            if task_purpose and task_purpose.strip()
+            else self.intent.task_description
+        )
+        history = (
+            tuple(str(h) for h in relevant_history)
+            if relevant_history is not None
+            else self._policy_relevant_history
+        )
+
+        policy_input = require_complete_policy_input(
+            PolicyInput(
+                actor=actor,
+                workload_identity=resolved_workload,
+                tenant=resolved_tenant,
+                run_kind=self.run_kind,
+                task_purpose=resolved_purpose,
+                resource=resource,
+                action=action,
+                sandbox_tier=self.isolation.isolation_tier.value,
+                risk_class=self.isolation.risk_profile.value,
+                relevant_history=history,
+                actor_role=actor_role,
+            )
+        )
+
+        try:
+            require_no_emergency_deny(
+                self._emergency_deny_registry,
+                tenant=policy_input.tenant,
+                workload_identity=policy_input.workload_identity,
+                action=policy_input.action,
+            )
+        except Exception as exc:
+            raise TrialHarnessError(str(exc)) from exc
+
+        if privileged and actor_role is not ActorRole.EVALUATED_MODEL:
             self._assert_privileged_attestation(
                 actor_role=actor_role,
                 input_digest=input_digest,
@@ -1152,14 +1258,26 @@ class ContinuumTrialHarness:
                 action=action,
             )
 
-        receipt = self.capability_broker.request(
-            actor=actor,
-            actor_role=actor_role,
-            action=action,
-            resource=resource,
-            run_kind=self.run_kind,
-            sandbox_tier=self.isolation.isolation_tier.value,
-        )
+        def _broker_request() -> PolicyReceipt:
+            return self.capability_broker.request(
+                actor=actor,
+                actor_role=actor_role,
+                action=action,
+                resource=resource,
+                run_kind=self.run_kind,
+                sandbox_tier=self.isolation.isolation_tier.value,
+            )
+
+        try:
+            receipt = evaluate_policy_fail_closed(
+                broker_request=_broker_request,
+                privileged=privileged,
+                evaluation_error=policy_evaluation_error,
+                timed_out=policy_timed_out,
+            )
+        except PolicyEvaluationError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+
         if receipt.input_digest != input_digest:
             raise TrialHarnessError(
                 "capability broker input_digest does not match request payload"
@@ -1174,6 +1292,12 @@ class ContinuumTrialHarness:
                 "actor_role": actor_role.value,
                 "decision": receipt.decision.value,
                 "input_digest": receipt.input_digest,
+                "policy_input_complete": True,
+                "requirement_ids": ("POL-003", "POL-006"),
+                "workload_identity": policy_input.workload_identity,
+                "tenant": policy_input.tenant,
+                "task_purpose": policy_input.task_purpose,
+                "risk_class": policy_input.risk_class,
             },
         )
         if receipt.decision != PolicyDecision.ALLOW:
