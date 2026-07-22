@@ -29,3 +29,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 ## 2026-07-22T07:45:08Z — Wave 1 slice 2
 
 - Signing stub, completeness, privacy, OTLP notes. PRV-003/004 start, EVD-003/010 (+ EVD-007 deepen). Local commit only.
+
+## 2026-07-22T07:59:11Z — Wave 2 slice 1
+
+- Lifecycle, kill switch, capability broker, idempotency; R-007 signing bind. Local only.

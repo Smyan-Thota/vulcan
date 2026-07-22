@@ -18,12 +18,12 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RUN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
-| RUN-004 | unimplemented | — | — | — | — | — | — | — |
-| RUN-005 | unimplemented | — | — | — | — | — | — | — |
+| RUN-004 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | lifecycle state machine | — | — | — | — |
+| RUN-005 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | illegal transition reject | — | — | — | — |
 | RUN-006 | unimplemented | — | — | — | — | — | — | — |
 | RUN-007 | unimplemented | — | — | — | — | — | — | — |
-| RUN-008 | unimplemented | — | — | — | — | — | — | — |
-| RUN-009 | unimplemented | — | — | — | — | — | — | — |
+| RUN-008 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | kill switch global+scoped | — | — | — | — |
+| RUN-009 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | idempotent activity dedupe | — | — | — | — |
 | RUN-010 | unimplemented | — | — | — | — | — | — | — |
 | RUN-011 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | RUN-012 | unimplemented | — | — | — | — | — | — | — |
@@ -65,11 +65,11 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ISO-012 | unimplemented | — | — | — | — | — | — | — |
 | ISO-013 | unimplemented | — | — | — | — | — | — | — |
 | ISO-014 | unimplemented | — | — | — | — | — | — | — |
-| POL-001 | unimplemented | — | — | — | — | — | — | — |
-| POL-002 | unimplemented | — | — | — | — | — | — | — |
+| POL-001 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | evaluated model cannot self-auth | — | — | — | — |
+| POL-002 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | default-deny broker stub | — | — | — | — |
 | POL-003 | unimplemented | — | — | — | — | — | — | — |
 | POL-004 | unimplemented | — | — | — | — | — | — | — |
-| POL-005 | unimplemented | — | — | — | — | — | — | — |
+| POL-005 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | immutable PolicyReceipt | — | — | — | — |
 | POL-006 | unimplemented | — | — | — | — | — | — | — |
 | POL-007 | unimplemented | — | — | — | — | — | — | — |
 | POL-008 | unimplemented | — | — | — | — | — | — | — |

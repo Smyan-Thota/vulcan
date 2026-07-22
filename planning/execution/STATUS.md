@@ -1,26 +1,23 @@
 # STATUS
 
-Heartbeat (UTC): 2026-07-22T07:45:08Z  
+Heartbeat (UTC): 2026-07-22T07:59:11Z  
 Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 1 — Evidence substrate (slice 2 done)**  
+Current wave: **Wave 2 — Durable control (slice 1)**  
 Loop: 15m armed
-
-## Last verified
-
-- continuum: 87+ passed this tick
-- dual-agent: grok implement / composer review PASS (PRV-004 identity-binding residual documented)
 
 ## Completed this tick
 
-- HMAC local-test signing stub, completeness scoring, privacy transforms, OTLP mapping notes
-- IDs → implemented_unqualified: PRV-003/004 start, EVD-010, EVD-007 deepen, EVD-003
+- RunLifecycle, KillSwitch, CapabilityBroker, IdempotentActivity
+- R-007 identity HMAC binding + review fixes (kill ID strip, POL-001 casefold, length-prefixed sign)
+- Dual-agent: composer implement → grok review CRITICAL fixes → PASS
+- IDs: RUN-004/005/008/009/011, POL-001/002/005 → implemented_unqualified
 
 ## Next actions
 
-1. Wave 1 slice 3 OR Wave 2 start: lifecycle state machine (RUN-004..011 deepen), capability broker stub
-2. Optional: bind identity_id into signed payload before PRV-004 promotion
-3. Alternate: composer implement / grok review
+1. Wave 2 slice 2: isolation tier declarations, network default-deny stub, cancellation propagation bounds
+2. Wave 3 foundry stubs OR deepen evidence EVD-004 tool event separation
+3. Alternate: grok implement / composer review
 
 ## Blockers
 
-B-001/B-002 open. Residual: signed identity metadata not HMAC-bound (R-007).
+B-001/B-002 open. Residuals: kill_switch=None opt-out, caller-asserted actor_role.

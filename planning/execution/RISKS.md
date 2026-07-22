@@ -14,4 +14,4 @@
 - Trigger: spoof identity_id on BundleSignature after sign
 - Control: bind identity_id/key_id into signed bytes before PRV-004 promotion
 - Residual: Medium for local-test stub; documented Wave1 slice2
-- Status: open
+- Status: mitigated (length-prefixed HMAC bind)

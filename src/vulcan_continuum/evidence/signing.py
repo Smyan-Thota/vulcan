@@ -102,7 +102,7 @@ class LocalTestSigningKey:
         digest = _normalize_digest(manifest_digest)
         signature_hex = hmac.new(
             self._secret,
-            digest.encode("ascii"),
+            _signing_payload(digest, self.identity_id, self.key_id),
             hashlib.sha256,
         ).hexdigest()
         return BundleSignature(
@@ -112,8 +112,22 @@ class LocalTestSigningKey:
             signature_hex=signature_hex,
         )
 
-    def verify_digest(self, manifest_digest: str, signature_hex: str) -> bool:
-        expected = self.sign_digest(manifest_digest).signature_hex
+    def verify_digest(
+        self,
+        manifest_digest: str,
+        signature_hex: str,
+        *,
+        identity_id: str | None = None,
+        key_id: str | None = None,
+    ) -> bool:
+        bound_identity = identity_id if identity_id is not None else self.identity_id
+        bound_key = key_id if key_id is not None else self.key_id
+        digest = _normalize_digest(manifest_digest)
+        expected = hmac.new(
+            self._secret,
+            _signing_payload(digest, bound_identity, bound_key),
+            hashlib.sha256,
+        ).hexdigest()
         return hmac.compare_digest(expected, signature_hex.lower())
 
     def verification_entry(self) -> tuple[str, bytes]:
@@ -142,7 +156,12 @@ class SignatureTrustStore:
             key_id=signature.key_id,
             secret=secret,
         )
-        return verifier.verify_digest(manifest_digest, signature.signature_hex)
+        return verifier.verify_digest(
+            manifest_digest,
+            signature.signature_hex,
+            identity_id=signature.identity_id,
+            key_id=signature.key_id,
+        )
 
     @property
     def key_ids(self) -> frozenset[str]:
@@ -154,6 +173,22 @@ def _normalize_digest(value: str) -> str:
     if len(lowered) != 64 or any(c not in "0123456789abcdef" for c in lowered):
         raise ValueError("manifest_digest must be 64-char lowercase hex SHA-256")
     return lowered
+
+
+def _len_prefixed(value: str) -> bytes:
+    """UTF-8 length-prefixed field (prevents delimiter ambiguity)."""
+    raw = value.encode("utf-8")
+    return f"{len(raw)}:".encode("ascii") + raw
+
+
+def _signing_payload(manifest_digest: str, identity_id: str, key_id: str) -> bytes:
+    """Canonical bytes signed by HMAC (R-007: bind identity metadata).
+
+    Fields are length-prefixed so ``identity_id`` / ``key_id`` values containing
+    ``:`` cannot be reinterpreted as a different identity binding.
+    """
+    digest = _normalize_digest(manifest_digest)
+    return b"v1|" + _len_prefixed(digest) + _len_prefixed(identity_id) + _len_prefixed(key_id)
 
 
 class BundleVerificationResult(BaseModel):
