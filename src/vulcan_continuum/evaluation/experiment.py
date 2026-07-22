@@ -4,7 +4,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Mapping
+
+from vulcan_continuum.claim_governance import (
+    CLM005_REQUIREMENT_ID,
+    CLM006_REQUIREMENT_ID,
+    CLM008_REQUIREMENT_ID,
+    CLM009_REQUIREMENT_ID,
+    ClaimGovernanceState,
+    build_claim_governance_report,
+    consult_emergency_for_claim_strength,
+    enforce_trial_visibility_for_aggregation,
+    refuse_governance_without_correction_link,
+)
+from vulcan_continuum.claims import Claim
+from vulcan_continuum.emergency_exceptions import ClaimStrength
+from vulcan_continuum.trial_visibility import VisibleTrialRecord
 
 from vulcan_continuum.evaluation.ablations import (
     EVL007_REQUIREMENT_ID,
@@ -142,6 +157,13 @@ class ContinuumExperiment:
     )
     access_policies: tuple[AccessPolicy, ...] = field(default_factory=tuple)
     claimed_access_set: AccessSetKind | None = None
+    claim_governance: ClaimGovernanceState | None = None
+    bound_claim: Claim | Mapping[str, Any] | None = None
+    trial_visibility_records: tuple[VisibleTrialRecord | Mapping[str, Any], ...] = (
+        field(default_factory=tuple)
+    )
+    requested_claim_strength: ClaimStrength | str | None = None
+    emergency_exception_id: str | None = None
     _outcomes_inspected: bool = field(default=False, repr=False)
     _registered_gates: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -296,9 +318,84 @@ class ContinuumExperiment:
                 self.ablation_base,
             )
 
+        clm_payload = self._apply_claim_governance_gates()
+        if clm_payload:
+            governance_report = clm_payload.pop("_claim_governance_report", None)
+            report["gates"].update(clm_payload)
+            if governance_report is not None:
+                report["claim_governance"] = governance_report
+
         report["qualified"] = False
         report["status"] = "implemented_unqualified"
         return report
+
+    def _apply_claim_governance_gates(self) -> dict[str, Any]:
+        """CLM-005/006/008/009 gates when claim governance is configured."""
+        if self.claim_governance is None:
+            return {}
+        gates: dict[str, Any] = {}
+        if self.trial_visibility_records:
+            gates[CLM006_REQUIREMENT_ID] = enforce_trial_visibility_for_aggregation(
+                self.trial_visibility_records,
+                claim=self.bound_claim,
+                displaying_new_results=True,
+            )
+        if self.bound_claim is not None:
+            gates[CLM005_REQUIREMENT_ID] = {
+                "requirement_id": CLM005_REQUIREMENT_ID,
+                "claim_id": (
+                    self.bound_claim.claim_id
+                    if isinstance(self.bound_claim, Claim)
+                    else str(self.bound_claim.get("claim_id", ""))
+                ),
+                "status": (
+                    self.bound_claim.status.value
+                    if isinstance(self.bound_claim, Claim)
+                    else str(self.bound_claim.get("status", ""))
+                ),
+                "qualified": False,
+            }
+            if isinstance(self.bound_claim, Claim):
+                refuse_governance_without_correction_link(
+                    self.claim_governance,
+                    claim_id=self.bound_claim.claim_id,
+                    version=self.bound_claim.version,
+                )
+        if self.requested_claim_strength is not None:
+            gates[CLM008_REQUIREMENT_ID] = consult_emergency_for_claim_strength(
+                self.claim_governance.emergency_registry,
+                requested_strength=self.requested_claim_strength,
+                exception_id=self.emergency_exception_id,
+            )
+        governance_report = build_claim_governance_report(
+            self.claim_governance,
+            claim_id=(
+                self.bound_claim.claim_id
+                if isinstance(self.bound_claim, Claim)
+                else (
+                    str(self.bound_claim.get("claim_id"))
+                    if self.bound_claim is not None
+                    else None
+                )
+            ),
+            version=(
+                self.bound_claim.version
+                if isinstance(self.bound_claim, Claim)
+                else (
+                    str(self.bound_claim.get("version"))
+                    if self.bound_claim is not None
+                    else None
+                )
+            ),
+        )
+        gates[CLM009_REQUIREMENT_ID] = governance_report.get("corrections") or {
+            "requirement_id": CLM009_REQUIREMENT_ID,
+            "record_count": 0,
+            "append_only": True,
+            "qualified": False,
+        }
+        gates["_claim_governance_report"] = governance_report
+        return gates
 
     def _require_benchmark_provenance(self) -> dict[str, Any]:
         """BNM-001/002: refuse registration/report without task provenance + access policy."""

@@ -20,11 +20,24 @@ from vulcan_continuum.adapters.claim_bridge import (
 )
 from vulcan_continuum.adapters.errors import AdapterClaimBridgeError
 from vulcan_continuum.adapters.mode import AdapterMode
+from vulcan_continuum.claim_governance import (
+    CLM005_REQUIREMENT_ID,
+    CLM006_REQUIREMENT_ID,
+    CLM008_REQUIREMENT_ID,
+    CLM009_REQUIREMENT_ID,
+    ClaimGovernanceState,
+    build_claim_governance_report,
+    consult_emergency_for_claim_strength,
+    enforce_trial_visibility_for_aggregation,
+)
 from vulcan_continuum.claims import (
+    Claim,
     aggregate_baseline_claim_surface,
     label_legacy_fixture_evidence,
     refuse_observer_effect_in_untreated_claims,
 )
+from vulcan_continuum.emergency_exceptions import ClaimStrength
+from vulcan_continuum.trial_visibility import VisibleTrialRecord
 from vulcan_continuum.evidence.observer_effect import (
     EVD013_REQUIREMENT_ID,
     InstrumentationArmKind,
@@ -226,19 +239,49 @@ def build_claim_aggregation_report(
     ] = (),
     claim_arm_kind: InstrumentationArmKind | str | None = None,
     trial_ids: Sequence[str] = (),
+    trial_visibility_records: Sequence[VisibleTrialRecord | Mapping[str, Any]] = (),
+    claim_governance: ClaimGovernanceState | None = None,
+    requested_claim_strength: ClaimStrength | str | None = None,
+    emergency_exception_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build a claim aggregation report with EVD-013 baseline mixing refusal."""
+    """Build a claim aggregation report with CLM-006 visibility and CLM-008 bounds."""
+    if trial_visibility_records:
+        enforce_trial_visibility_for_aggregation(
+            trial_visibility_records,
+            claim=claim,
+            displaying_new_results=True,
+        )
+    if claim_governance is not None and requested_claim_strength is not None:
+        consult_emergency_for_claim_strength(
+            claim_governance.emergency_registry,
+            requested_strength=requested_claim_strength,
+            exception_id=emergency_exception_id,
+        )
     aggregation = aggregate_baseline_claim_surface(
         claim=claim,
         arm_results=observer_effect_arm_results,
         claim_arm_kind=claim_arm_kind,
         trial_ids=trial_ids,
     )
-    return {
+    requirement_ids = [EVD013_REQUIREMENT_ID]
+    if trial_visibility_records:
+        requirement_ids.append(CLM006_REQUIREMENT_ID)
+    if claim_governance is not None:
+        requirement_ids.extend(
+            [CLM005_REQUIREMENT_ID, CLM008_REQUIREMENT_ID, CLM009_REQUIREMENT_ID]
+        )
+    report: dict[str, Any] = {
         "schema": "vulcan_continuum.claim_aggregation_report.v1",
         "aggregation": aggregation,
-        "requirement_ids": [EVD013_REQUIREMENT_ID],
+        "requirement_ids": requirement_ids,
     }
+    if claim_governance is not None:
+        report["claim_governance"] = build_claim_governance_report(
+            claim_governance,
+            claim_id=str(claim.get("claim_id", "")),
+            version=str(claim.get("version", "")),
+        )
+    return report
 
 
 def build_trial_report_card(
@@ -260,8 +303,26 @@ def build_trial_report_card(
         ObserverEffectArmResult | Mapping[str, Any]
     ] = (),
     baseline_claims: Sequence[Mapping[str, Any]] = (),
+    trial_visibility_records: Sequence[VisibleTrialRecord | Mapping[str, Any]] = (),
+    claim_governance: ClaimGovernanceState | None = None,
+    bound_claim: Claim | Mapping[str, Any] | None = None,
+    requested_claim_strength: ClaimStrength | str | None = None,
+    emergency_exception_id: str | None = None,
 ) -> dict[str, Any]:
     """Build a structured Continuum trial report card with prominent ADAPTER_MODE."""
+    claim_for_governance = bound_claim if bound_claim is not None else episode
+    if trial_visibility_records:
+        enforce_trial_visibility_for_aggregation(
+            trial_visibility_records,
+            claim=claim_for_governance,
+            displaying_new_results=binary_label is not None,
+        )
+    if claim_governance is not None and requested_claim_strength is not None:
+        consult_emergency_for_claim_strength(
+            claim_governance.emergency_registry,
+            requested_strength=requested_claim_strength,
+            exception_id=emergency_exception_id,
+        )
     if observer_effect_arm_results:
         population = claim_population or (
             str(episode.get("population", "")) if episode else ""
@@ -318,11 +379,48 @@ def build_trial_report_card(
         "claim_governance": {
             "CLM-001": "claims must be registered before external display",
             "CLM-004": "binary PASS requires predicates and evidence links",
+            "CLM-005": "material dependency changes revoke or require requalification",
+            "CLM-006": "non-success trials remain visible in denominators",
+            "CLM-008": "emergency exceptions bound claim strength and expire",
+            "CLM-009": "corrections are append-only and linked to superseded claims",
             "CLM-010": "legacy fixture evidence is not live-agent effectiveness",
             "EVD-013": "observer-effect arms must not mix into untreated baseline",
             "EVD-014": "report generators must not infer missing success states",
         },
     }
+
+    if claim_governance is not None:
+        card["claim_governance_detail"] = build_claim_governance_report(
+            claim_governance,
+            claim_id=(
+                str(claim_for_governance.get("claim_id", ""))
+                if isinstance(claim_for_governance, Mapping)
+                else (
+                    claim_for_governance.claim_id
+                    if isinstance(claim_for_governance, Claim)
+                    else None
+                )
+            ),
+            version=(
+                str(claim_for_governance.get("version", ""))
+                if isinstance(claim_for_governance, Mapping)
+                else (
+                    claim_for_governance.version
+                    if isinstance(claim_for_governance, Claim)
+                    else None
+                )
+            ),
+        )
+        req_ids = list(card.get("requirement_ids", []))
+        for req in (
+            CLM005_REQUIREMENT_ID,
+            CLM006_REQUIREMENT_ID,
+            CLM008_REQUIREMENT_ID,
+            CLM009_REQUIREMENT_ID,
+        ):
+            if req not in req_ids:
+                req_ids.append(req)
+        card["requirement_ids"] = req_ids
 
     if observer_effect_arm_results:
         card["observer_effect_arm_results"] = [
@@ -341,7 +439,10 @@ def build_trial_report_card(
             card["qualified_evidence"] = qualified_evidence.model_dump(mode="json")
         else:
             card["qualified_evidence"] = dict(qualified_evidence)
-        card["requirement_ids"] = [EVD014_REQUIREMENT_ID]
+        req_ids = list(card.get("requirement_ids", []))
+        if EVD014_REQUIREMENT_ID not in req_ids:
+            req_ids.append(EVD014_REQUIREMENT_ID)
+        card["requirement_ids"] = req_ids
 
     if binary_label is not None:
         ep = dict(episode) if episode is not None else {}

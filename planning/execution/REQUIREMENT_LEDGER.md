@@ -41,14 +41,14 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVD-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-013 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-014 | implemented_unqualified | — | — | — | — | — | — | — |
-| PRV-001 | unimplemented | — | — | — | — | — | — | — |
-| PRV-002 | unimplemented | — | — | — | — | — | — | — |
+| PRV-001 | implemented_unqualified | — | — | — | — | — | — | — |
+| PRV-002 | implemented_unqualified | — | — | — | — | — | — | — |
 | PRV-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | local-test HMAC signing stub | — | — | — | — |
 | PRV-004 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | verify fail-closed; identity bind residual | — | — | — | — |
-| PRV-005 | unimplemented | — | — | — | — | — | — | — |
-| PRV-006 | unimplemented | — | — | — | — | — | — | — |
-| PRV-007 | unimplemented | — | — | — | — | — | — | — |
-| PRV-008 | unimplemented | — | — | — | — | — | — | — |
+| PRV-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| PRV-006 | implemented_unqualified | — | — | — | — | — | — | — |
+| PRV-007 | implemented_unqualified | — | — | — | — | — | — | — |
+| PRV-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | PRV-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | append-only hash chain + tip seal start | — | — | — | — |
 | PRV-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | DisconnectedVerifier stub start | — | — | — | — |
 | ISO-001 | implemented_unqualified | — | — | — | — | — | — | — |
@@ -152,7 +152,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | BNM-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | BNM-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | BNM-009 | implemented_unqualified | — | — | — | — | — | — | — |
-| BNM-010 | unimplemented | — | — | — | — | — | — | — |
+| BNM-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | DAT-001 | unimplemented | — | — | — | — | — | — | — |
 | DAT-002 | unimplemented | — | — | — | — | — | — | — |
 | DAT-003 | unimplemented | — | — | — | — | — | — | — |

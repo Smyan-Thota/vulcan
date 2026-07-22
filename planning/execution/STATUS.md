@@ -1,38 +1,38 @@
 # Continuum execution status
 
-Updated: 2026-07-22T13:19:28Z
+Updated: 2026-07-22T13:28:13Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–25: prior + **BNM-002..009, CLM-005/006/008/009, RUN-006/010/012**
+Wave 0–26: prior + **CLM governance wiring, PRV-001/002/005..008, BNM-010**
 
 ## Active slice
-Tick 25 — PASS review (RUN-012 CRITICAL seal immutability fix) → BNM/CLM/RUN set `implemented_unqualified`
+Tick 26 — PASS review → PRV-001/002/005..008 + BNM-010 `implemented_unqualified` (CLM strengthen)
 
 ## Latest dual-agent result
-- vulcan-grok implementer: foundry BNM family, claim lifecycle stubs, run lineage/seal, experiment BNM wire
-- vulcan-composer reviewer: PASS after MappingProxyType+digest seal fix; recommend IU; not qualified
+- vulcan-composer implementer: claim_governance hub, provenance stubs, production_review, experiment/report wire
+- vulcan-grok reviewer: PASS; recommend IU; not qualified
 
 ## Next recommended slices
-1. Wire CLM-005/006/008/009 into ClaimRegistry / experiment surfaces
-2. PRV-001/002/005..008 provenance deepen
-3. DAT / OPS / HUM remaining families
-4. BNM-010 if present
+1. DAT-001.. data governance family
+2. OPS-001.. operations family
+3. HUM-001.. human factors family
+4. Wire PRV gates into seal path; BNM-010 into experiment registration
 5. Keep dual-agent loop
 
 ## Remaining unimplemented (approx)
-45 ledger rows
+38 ledger rows
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
 - No label leakage / population mixing
-- Benchmark provenance + access-set separation required
-- Material claim dependency change → revoke/requalify
-- Non-success trials remain visible
-- Sealed runs immutable (new linked corrections only)
+- Governed claim dependency changes revoke/requalify + correction
+- Non-success trials remain visible when gated
+- Expired emergency ≠ stronger claims
+- Production-derived cases need privacy/consent/license review
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers
