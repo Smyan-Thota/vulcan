@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
+from vulcan_continuum.canonical import content_digest
 from vulcan_continuum.claims import (
     BinaryClaimEmission,
     Claim,
     ClaimRegistry,
+    ClaimRegistryPersistenceError,
     ClaimStatus,
     ClaimValidationError,
     clm002_required_claim_fields,
@@ -102,6 +106,66 @@ def test_duplicate_claim_registration_rejected() -> None:
     registry.register(claim)
     with pytest.raises(ClaimValidationError, match="already registered"):
         registry.register(claim)
+
+
+def test_claim_registry_round_trip_persistence(tmp_path: Path) -> None:
+    registry = ClaimRegistry()
+    registry.register(_valid_claim())
+    registry.register(_valid_claim(claim_id="CLM-TEST-B", version="2.0.0"))
+    path = registry.save(tmp_path)
+    assert path.name.endswith(".json")
+    assert path.stem == registry.content_hash()
+
+    loaded = ClaimRegistry.load(path)
+    assert len(loaded.all_claims()) == 2
+    assert loaded.get("CLM-TEST", "1.0.0") is not None
+    assert loaded.get("CLM-TEST-B", "2.0.0") is not None
+    assert loaded.content_hash() == registry.content_hash()
+
+
+def test_claim_registry_rejects_tampered_hash(tmp_path: Path) -> None:
+    registry = ClaimRegistry()
+    registry.register(_valid_claim())
+    path = registry.save(tmp_path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["content_hash"] = "0" * 64
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ClaimRegistryPersistenceError, match="content_hash mismatch"):
+        ClaimRegistry.load(path)
+
+
+def test_claim_registry_rejects_corrupt_json(tmp_path: Path) -> None:
+    path = tmp_path / ("a" * 64 + ".json")
+    path.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ClaimRegistryPersistenceError, match="corrupt"):
+        ClaimRegistry.load(path)
+
+
+def test_claim_registry_rejects_invalid_claim_structure(tmp_path: Path) -> None:
+    claims = [
+        {
+            "claim_id": "X",
+            "version": "1",
+            "population": "p",
+            "intervention": "",
+            "comparator": "c",
+            "outcome": "o",
+            "environment": "e",
+            "uncertainty": "u",
+            "exclusions": [],
+            "expiration": "2099-01-01T00:00:00Z",
+            "status": "draft",
+            "time_horizon": "7d",
+            "versions": {"a": "1"},
+        }
+    ]
+    payload = {"schema": "vulcan_continuum.claim_registry.v1", "claims": claims}
+    digest = content_digest(payload)
+    sealed = {**payload, "content_hash": digest}
+    path = tmp_path / f"{digest}.json"
+    path.write_text(json.dumps(sealed), encoding="utf-8")
+    with pytest.raises(ClaimRegistryPersistenceError, match="invalid claim"):
+        ClaimRegistry.load(path)
 
 
 def test_bare_pass_without_predicates_rejected() -> None:

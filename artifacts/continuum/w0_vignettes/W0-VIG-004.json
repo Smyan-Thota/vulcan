@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-004",
+  "prompt": "A synthetic micro-fixture times out before the oracle returns. Classify claim step, run kind, outcome, and exclusion for aggregation.",
+  "claim_ladder_step": "conformance",
+  "run_kind": "synthetic",
+  "outcome": "timed_out",
+  "exclusion": "timed_out",
+  "notes_for_reviewer": "Timed-out trials remain visible; do not silently drop from denominators.",
+  "expected_claim_scope": "classification_only"
+}

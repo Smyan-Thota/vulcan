@@ -64,4 +64,4 @@ Every rate requires:
 
 ## Oracle independence
 
-Release-level claims require evaluation ownership independent of sole implementation owner (CLM-007). Wave 0 records the rule; enforcement begins in later waves.
+Release-level claims require evaluation ownership independent of sole implementation owner (CLM-007). Authoritative Wave 0 policy text: `policies/independence.md` (loader: `load_independence_policy()`). Runtime enforcement begins in later waves.

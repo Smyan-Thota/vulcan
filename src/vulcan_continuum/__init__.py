@@ -5,6 +5,7 @@ from vulcan_continuum.claims import (
     BinaryLabelEmissionError,
     Claim,
     ClaimRegistry,
+    ClaimRegistryPersistenceError,
     ClaimStatus,
     clm001_versioned_registry,
     clm002_required_claim_fields,
@@ -15,22 +16,40 @@ from vulcan_continuum.claims import (
     label_legacy_fixture_evidence,
 )
 from vulcan_continuum.constitution import Constitution, load_constitution
-from vulcan_continuum.metrics import MetricEmission, MetricEmissionError, MetricSpec
+from vulcan_continuum.metrics import (
+    MetricCatalog,
+    MetricCatalogError,
+    MetricEmission,
+    MetricEmissionError,
+    MetricSpec,
+    load_metric_catalog,
+)
 from vulcan_continuum.outcomes import OutcomeKind, outcome_kinds_distinct
+from vulcan_continuum.policies import (
+    IndependencePolicy,
+    IndependencePolicyError,
+    load_independence_policy,
+)
 from vulcan_continuum.run_kinds import (
     MixedRunKindAggregationError,
     RunKind,
     aggregate_by_run_kind,
 )
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
+from vulcan_continuum.vignettes import W0Vignette, load_w0_vignettes
 
 __all__ = [
     "BinaryClaimEmission",
     "BinaryLabelEmissionError",
     "Claim",
     "ClaimRegistry",
+    "ClaimRegistryPersistenceError",
     "ClaimStatus",
     "Constitution",
+    "IndependencePolicy",
+    "IndependencePolicyError",
+    "MetricCatalog",
+    "MetricCatalogError",
     "MetricEmission",
     "MetricEmissionError",
     "MetricSpec",
@@ -40,6 +59,7 @@ __all__ = [
     "TrialIdRegistry",
     "TrialIntent",
     "TrialRegistrationError",
+    "W0Vignette",
     "aggregate_by_run_kind",
     "clm001_versioned_registry",
     "clm002_required_claim_fields",
@@ -49,5 +69,8 @@ __all__ = [
     "emit_binary_label",
     "label_legacy_fixture_evidence",
     "load_constitution",
+    "load_independence_policy",
+    "load_metric_catalog",
+    "load_w0_vignettes",
     "outcome_kinds_distinct",
 ]

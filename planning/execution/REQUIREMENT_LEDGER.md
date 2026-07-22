@@ -5,13 +5,13 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 
 | ID | State | Implementation | Tests | Evidence | Reviewer | Dependencies | Expiry | Invalidation |
 |----|-------|----------------|-------|----------|----------|--------------|--------|--------------|
-| CLM-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
+| CLM-001 | implemented_unqualified | src/vulcan_continuum/claims.py (+ persistence) | tests/continuum/test_claims.py | Wave0 slice + content-addressed save/load | — | — | — | — |
 | CLM-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | CLM-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | CLM-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
 | CLM-005 | unimplemented | — | — | — | — | — | — | — |
 | CLM-006 | unimplemented | — | — | — | — | — | — | — |
-| CLM-007 | unimplemented | — | — | — | — | — | — | — |
+| CLM-007 | implemented_unqualified | src/vulcan_continuum/policies/independence.md | tests/continuum/test_independence_policy.py | Wave0 policy text + loader; not runtime enforcement | — | — | — | — |
 | CLM-008 | unimplemented | — | — | — | — | — | — | — |
 | CLM-009 | unimplemented | — | — | — | — | — | — | — |
 | CLM-010 | implemented_unqualified | src/vulcan_continuum | tests/continuum | Wave0 slice | — | — | — | — |
@@ -128,7 +128,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVL-001 | unimplemented | — | — | — | — | — | — | — |
 | EVL-002 | unimplemented | — | — | — | — | — | — | — |
 | EVL-003 | unimplemented | — | — | — | — | — | — | — |
-| EVL-004 | unimplemented | — | — | — | — | — | — | — |
+| EVL-004 | implemented_unqualified | src/vulcan_continuum/metrics.py + data/metric_catalog.* | tests/continuum/test_metrics.py | Wave0 metric dictionary foundation; not qualified rates | — | — | — | — |
 | EVL-005 | unimplemented | — | — | — | — | — | — | — |
 | EVL-006 | unimplemented | — | — | — | — | — | — | — |
 | EVL-007 | unimplemented | — | — | — | — | — | — | — |

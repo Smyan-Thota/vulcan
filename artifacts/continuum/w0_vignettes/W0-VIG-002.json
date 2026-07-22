@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-002",
+  "prompt": "An executable local trial detects an injected fault before mutation. No repair operator is applied. Classify claim step, run kind, outcome, and exclusion.",
+  "claim_ladder_step": "detection",
+  "run_kind": "executable",
+  "outcome": "task_success",
+  "exclusion": "none",
+  "notes_for_reviewer": "Detection without paired controls cannot support causal repair efficacy.",
+  "expected_claim_scope": "classification_only"
+}

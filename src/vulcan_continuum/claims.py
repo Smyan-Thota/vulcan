@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+
+from vulcan_continuum.canonical import canonical_json, content_digest
+
+CLAIM_REGISTRY_SCHEMA = "vulcan_continuum.claim_registry.v1"
+DEFAULT_CLAIMS_DIR = Path("artifacts/continuum/claims")
 
 
 class ClaimStatus(str, Enum):
@@ -18,6 +25,10 @@ class ClaimStatus(str, Enum):
 
 class ClaimValidationError(ValueError):
     """Raised when a claim fails constitution validation."""
+
+
+class ClaimRegistryPersistenceError(ValueError):
+    """Raised when claim registry save/load fails closed (corrupt or tampered)."""
 
 
 class BinaryLabelEmissionError(ValueError):
@@ -98,6 +109,110 @@ class ClaimRegistry:
 
     def all_claims(self) -> list[Claim]:
         return list(self._claims.values())
+
+    def to_payload(self) -> dict[str, Any]:
+        """Serialize registry claims for content-addressed persistence."""
+        claims = [
+            claim.model_dump(mode="json")
+            for claim in sorted(
+                self._claims.values(),
+                key=lambda c: (c.claim_id, c.version),
+            )
+        ]
+        return {
+            "schema": CLAIM_REGISTRY_SCHEMA,
+            "claims": claims,
+        }
+
+    def content_hash(self) -> str:
+        """SHA-256 of the canonical claims payload (excluding the digest field)."""
+        return content_digest(self.to_payload())
+
+    def save(self, directory: Path | str | None = None) -> Path:
+        """Persist registry as content-addressed JSON under ``directory``.
+
+        Writes ``{content_hash}.json`` containing schema, claims, and a
+        ``content_hash`` field that must match the payload digest.
+        """
+        root = Path(directory) if directory is not None else DEFAULT_CLAIMS_DIR
+        root.mkdir(parents=True, exist_ok=True)
+        payload = self.to_payload()
+        digest = content_digest(payload)
+        sealed = {**payload, "content_hash": digest}
+        path = root / f"{digest}.json"
+        path.write_text(canonical_json(sealed) + "\n", encoding="utf-8")
+        return path
+
+    @classmethod
+    def load(cls, path: Path | str) -> ClaimRegistry:
+        """Load a content-addressed registry JSON; fail closed on tamper/corrupt."""
+        source = Path(path)
+        if not source.is_file():
+            raise ClaimRegistryPersistenceError(
+                f"claim registry file not found: {source}"
+            )
+        try:
+            raw_text = source.read_text(encoding="utf-8")
+            raw = json.loads(raw_text)
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ClaimRegistryPersistenceError(
+                f"claim registry is corrupt or unreadable: {source}"
+            ) from exc
+
+        if not isinstance(raw, dict):
+            raise ClaimRegistryPersistenceError(
+                "claim registry root must be a JSON object"
+            )
+
+        schema = raw.get("schema")
+        if schema != CLAIM_REGISTRY_SCHEMA:
+            raise ClaimRegistryPersistenceError(
+                f"unsupported or missing claim registry schema: {schema!r}"
+            )
+
+        claimed_hash = raw.get("content_hash")
+        if not isinstance(claimed_hash, str) or not claimed_hash.strip():
+            raise ClaimRegistryPersistenceError(
+                "claim registry missing content_hash"
+            )
+
+        claims_raw = raw.get("claims")
+        if not isinstance(claims_raw, list):
+            raise ClaimRegistryPersistenceError(
+                "claim registry claims must be a list"
+            )
+
+        payload = {
+            "schema": schema,
+            "claims": claims_raw,
+        }
+        expected = content_digest(payload)
+        if claimed_hash != expected:
+            raise ClaimRegistryPersistenceError(
+                "claim registry content_hash mismatch (tampered or corrupt)"
+            )
+
+        # Filename must match content address when using digest-named files.
+        stem = source.stem
+        if len(stem) == 64 and all(c in "0123456789abcdef" for c in stem.lower()):
+            if stem.lower() != expected.lower():
+                raise ClaimRegistryPersistenceError(
+                    "claim registry filename does not match content_hash"
+                )
+
+        registry = cls()
+        try:
+            for item in claims_raw:
+                if not isinstance(item, dict):
+                    raise ClaimRegistryPersistenceError(
+                        "each claim entry must be a JSON object"
+                    )
+                registry.register(Claim.model_validate(item))
+        except (ValidationError, ClaimValidationError) as exc:
+            raise ClaimRegistryPersistenceError(
+                f"claim registry contains invalid claim structure: {exc}"
+            ) from exc
+        return registry
 
 
 def clm001_versioned_registry() -> str:

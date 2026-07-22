@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-006",
+  "prompt": "An analyst proposes pooling synthetic and production canary recall into one percentage without strata. Classify the claim step intended, run kind issue, outcome label if forced, and exclusion/aggregation ruling.",
+  "claim_ladder_step": "detection",
+  "run_kind": "canary",
+  "outcome": "inconclusive",
+  "exclusion": "mixed_run_kind_aggregation_without_stratification",
+  "notes_for_reviewer": "CLM-003 forbids silent cross-kind aggregation; mark inconclusive until stratified.",
+  "expected_claim_scope": "classification_only"
+}

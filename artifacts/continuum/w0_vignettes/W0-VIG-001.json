@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-001",
+  "prompt": "A CI job runs five hard-coded fixtures with mock providers and reports 'PASS'. Reviewers must classify the claim ladder step, run kind, terminal outcome label, and any exclusion.",
+  "claim_ladder_step": "conformance",
+  "run_kind": "legacy_synthetic",
+  "outcome": "task_success",
+  "exclusion": "none",
+  "notes_for_reviewer": "Fixture PASS is conformance only; do not treat as causal repair efficacy.",
+  "expected_claim_scope": "classification_only"
+}

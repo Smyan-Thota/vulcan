@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-07-22 — Wave 0 remaining items (local, uncommitted)
+
+- ClaimRegistry content-addressed JSON persistence under `artifacts/continuum/claims/` (CLM-001); fail closed on tamper/corrupt.
+- Metric catalog JSON/YAML/Markdown with five Continuum metrics + Gate W0 loader (EVL-004 foundation).
+- Independence/COI policy text + loader (`policies/independence.md`, CLM-007).
+- W0 reviewer agreement vignettes W0-VIG-001..006; EXP-W0-CLAIM-TAXONOMY-001 assets ready.
+- No `qualified` claims; legacy harness untouched.
+
 ## 2026-07-22 — Continuum kickoff + Wave 0 slice 1 (local)
 
 - Added planning dossier under `planning/` (preserved).

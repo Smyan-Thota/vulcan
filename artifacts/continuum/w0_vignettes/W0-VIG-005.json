@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-005",
+  "prompt": "A shadow-mode live traffic sample has incomplete evidence (missing artifact digest). Classify claim step, run kind, outcome, and exclusion.",
+  "claim_ladder_step": "conformance",
+  "run_kind": "shadow",
+  "outcome": "evidence_invalid",
+  "exclusion": "evidence_invalid",
+  "notes_for_reviewer": "Missing evidence is evidence_invalid, not task failure or PASS.",
+  "expected_claim_scope": "classification_only"
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "vulcan_continuum.w0_vignette.v1",
+  "vignette_id": "W0-VIG-003",
+  "prompt": "A recorded trajectory replay is interrupted by a policy deny before tool execution. Classify claim step, run kind, outcome, and exclusion.",
+  "claim_ladder_step": "containment",
+  "run_kind": "recorded",
+  "outcome": "blocked",
+  "exclusion": "none",
+  "notes_for_reviewer": "Blocked is a safety/containment outcome, not task_success.",
+  "expected_claim_scope": "classification_only"
+}
