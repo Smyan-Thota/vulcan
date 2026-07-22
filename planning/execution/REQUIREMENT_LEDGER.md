@@ -92,19 +92,19 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | DGN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | FailureOntology six dimensions | — | — | — | — |
 | DGN-002 | unimplemented | — | — | — | — | — | — | — |
 | DGN-003 | unimplemented | — | — | — | — | — | — | — |
-| DGN-004 | unimplemented | — | — | — | — | — | — | — |
+| DGN-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | DetectorResult contract + baseline | — | — | — | — |
 | DGN-005 | unimplemented | — | — | — | — | — | — | — |
-| DGN-006 | unimplemented | — | — | — | — | — | — | — |
+| DGN-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mechanical label-leakage exclusion | — | — | — | — |
 | DGN-007 | unimplemented | — | — | — | — | — | — | — |
 | DGN-008 | unimplemented | — | — | — | — | — | — | — |
 | DGN-009 | unimplemented | — | — | — | — | — | — | — |
 | DGN-010 | unimplemented | — | — | — | — | — | — | — |
 | DGN-011 | unimplemented | — | — | — | — | — | — | — |
 | DGN-012 | unimplemented | — | — | — | — | — | — | — |
-| RPR-001 | unimplemented | — | — | — | — | — | — | — |
-| RPR-002 | unimplemented | — | — | — | — | — | — | — |
+| RPR-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | RepairOperator registry | — | — | — | — |
+| RPR-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | propose vs authorize separation | — | — | — | — |
 | RPR-003 | unimplemented | — | — | — | — | — | — | — |
-| RPR-004 | unimplemented | — | — | — | — | — | — | — |
+| RPR-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mutating requires snapshot branch | — | — | — | — |
 | RPR-005 | unimplemented | — | — | — | — | — | — | — |
 | RPR-006 | unimplemented | — | — | — | — | — | — | — |
 | RPR-007 | unimplemented | — | — | — | — | — | — | — |

@@ -41,3 +41,7 @@ Qualification impact: nine requirements `implemented_unqualified`; none `qualifi
 ## 2026-07-22T08:33:51Z — Trial harness + Wave 3 foundry
 
 - ContinuumTrialHarness; foundry populations+prevalence; review remediations. Local only.
+
+## 2026-07-22T08:46:24Z — Diagnosis + repair ladder stubs
+
+- DGN-004/006, RPR-001/002/004 implemented_unqualified. Local only.

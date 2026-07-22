@@ -1,22 +1,22 @@
 # STATUS
 
-Heartbeat (UTC): 2026-07-22T08:33:51Z  
+Heartbeat (UTC): 2026-07-22T08:46:24Z  
 Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 3 — Foundry stubs + trial harness wired**  
+Current wave: **Wave 4/5 stubs — diagnosis + repair ladder**  
 Loop: 15m armed
 
 ## Completed this tick
 
-- ContinuumTrialHarness wires evidence+runtime
-- Foundry ontology + all five population classes + prevalence
-- Review FAIL on EVL-002 → fixes (nested treatment reject, attestation on privilege, run_kind seal check)
-- Dual-agent PASS after remediation
+- DetectorResult + label-leakage exclusion + baseline detector
+- RepairOperator ladder; propose vs authorize separation; snapshot branch required; F5 never auto
+- Dual-agent: grok implement / composer review PASS (events= residual documented)
+- IDs: DGN-004/006, RPR-001/002/004 → implemented_unqualified
 
 ## Next actions
 
-1. Detector interface stub (DGN-004/006 label-leakage exclusion)
-2. Repair ladder stub (RPR-001/002) with independent authorization
-3. Alternate: grok implement / composer review
+1. Sanitize events= in baseline detector; pair counterfactual control stub (RPR-006)
+2. Exact-replay fail-closed continuum path (RPL-001/002)
+3. Alternate: composer implement / grok review
 
 ## Blockers
 
