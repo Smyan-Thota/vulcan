@@ -1,4 +1,4 @@
-"""Continuum report card tests (CLM-010, ADP-003)."""
+"""Continuum report card tests (CLM-010, ADP-003, EVD-014)."""
 
 from __future__ import annotations
 
@@ -8,12 +8,24 @@ from vulcan_continuum.claims import label_legacy_fixture_evidence
 from vulcan_continuum.reporting import (
     CLM010_LEGACY_CLAIM_ID,
     ContinuumReportCardError,
+    build_qualified_evidence_view,
     build_trial_report_card,
     refuse_missing_or_unknown_adapter_mode,
     refuse_unlabeled_legacy_continuum_pass,
     render_report_card_html,
     validate_continuum_claim_emission,
 )
+
+
+def _qualified_pass(*, trial_id: str = "trial-rc-001", run_id: str = "run-rc-001"):
+    return build_qualified_evidence_view(
+        trial_id=trial_id,
+        run_id=run_id,
+        evidence_complete=True,
+        success_evidenced=True,
+        success_state="PASS",
+        evidence_links=["episode://qualified"],
+    )
 
 
 def test_report_card_surfaces_adapter_mode_prominently() -> None:
@@ -64,6 +76,7 @@ def test_labeled_legacy_fixture_pass_allowed_with_clm010() -> None:
         episode=episode,
         predicates=["legacy_fixture_oracle"],
         evidence_links=["episode://f3"],
+        qualified_evidence=_qualified_pass(trial_id="trial-legacy", run_id="run-legacy"),
     )
     assert report["legacy_fixture_evidence"] is True
     assert report["legacy_claim_id"] == CLM010_LEGACY_CLAIM_ID
@@ -77,7 +90,7 @@ def test_labeled_legacy_fixture_pass_allowed_with_clm010() -> None:
 
 def test_build_report_refuses_unlabeled_legacy_pass() -> None:
     episode = {"fixture_id": "f2", "harness": "legacy-v0.1"}
-    with pytest.raises(ContinuumReportCardError, match="CLM-010"):
+    with pytest.raises(ContinuumReportCardError, match="EVD-014|CLM-010"):
         build_trial_report_card(
             trial_id="trial-bad",
             run_id="run-bad",
@@ -130,3 +143,34 @@ def test_empty_interactions_allow_none_mode() -> None:
         trial_result_cards=[],
     )
     assert report["ADAPTER_MODE"] == "none"
+
+
+def test_evd014_refuses_pass_without_qualified_evidence() -> None:
+    with pytest.raises(ContinuumReportCardError, match="EVD-014"):
+        build_trial_report_card(
+            trial_id="trial-infer",
+            run_id="run-infer",
+            trial_result_cards=[{"ADAPTER_MODE": "live", "status": "success"}],
+            binary_label="PASS",
+            predicates=["p1"],
+            evidence_links=["e1"],
+        )
+
+
+def test_evd014_refuses_pass_when_capture_gaps_present() -> None:
+    view = build_qualified_evidence_view(
+        trial_id="trial-gap",
+        run_id="run-gap",
+        evidence_complete=False,
+        gaps=["usage_missing"],
+    )
+    with pytest.raises(ContinuumReportCardError, match="EVD-014"):
+        build_trial_report_card(
+            trial_id="trial-gap",
+            run_id="run-gap",
+            trial_result_cards=[{"ADAPTER_MODE": "live", "status": "success"}],
+            binary_label="SUCCESS",
+            predicates=["p1"],
+            evidence_links=["e1"],
+            qualified_evidence=view,
+        )

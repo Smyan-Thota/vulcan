@@ -156,3 +156,54 @@ def default_executable_policy_without_cot(*, policy_id: str = "executable-defaul
             ),
         ],
     )
+
+
+def _looks_like_required_raw_cot(name: str) -> bool:
+    normalized = name.strip().lower()
+    if not normalized:
+        return False
+    forbidden = {
+        RAW_CHAIN_OF_THOUGHT_DEPENDENCY,
+        CHAIN_OF_THOUGHT_ARTIFACT,
+        CHAIN_OF_THOUGHT_EVENT,
+    }
+    if normalized in forbidden:
+        return True
+    return "chain_of_thought" in normalized and "raw" in normalized
+
+
+def refuse_completeness_requiring_chain_of_thought(
+    *,
+    required_event_types: Sequence[str] | None = None,
+    required_artifacts: Sequence[str] | None = None,
+) -> None:
+    """Fail closed when completeness scoring is configured to demand raw CoT (EVD-011)."""
+    for item in list(required_event_types or []) + list(required_artifacts or []):
+        if _looks_like_required_raw_cot(str(item)):
+            raise ObservabilityPolicyError(
+                f"EVD-011 refuses completeness scoring that requires raw "
+                f"chain-of-thought ({item!r})"
+            )
+
+
+def assert_seal_observability_policy(
+    policy: ObservabilityRequirementPolicy | None,
+    *,
+    completeness_required_event_types: Sequence[str] | None = None,
+    completeness_required_artifacts: Sequence[str] | None = None,
+) -> list[str]:
+    """Seal-time observability gate: refuse CoT-required policy/completeness.
+
+    Returns audit strings for a pass event. Raises ObservabilityPolicyError on fail.
+    """
+    audit = ["evd011_seal_gate", "raw_cot_not_required"]
+    if policy is not None:
+        validate_observability_policy(policy)
+        audit.append(f"policy_id={policy.policy_id}")
+    refuse_completeness_requiring_chain_of_thought(
+        required_event_types=completeness_required_event_types,
+        required_artifacts=completeness_required_artifacts,
+    )
+    if completeness_required_event_types or completeness_required_artifacts:
+        audit.append("completeness_checklist_cot_clean")
+    return audit

@@ -1,8 +1,9 @@
-"""Offline Continuum trial report card (CLM-010, ADP-003).
+"""Offline Continuum trial report card (CLM-010, ADP-003, EVD-014).
 
 Structured and HTML report surfaces that display ``ADAPTER_MODE`` prominently and
 refuse unlabeled legacy fixture PASS from being restated as Continuum live-agent
-effectiveness.
+effectiveness. Report generators consume qualified evidence APIs and MUST NOT
+infer missing success states (EVD-014).
 """
 
 from __future__ import annotations
@@ -20,15 +21,26 @@ from vulcan_continuum.adapters.claim_bridge import (
 from vulcan_continuum.adapters.errors import AdapterClaimBridgeError
 from vulcan_continuum.adapters.mode import AdapterMode
 from vulcan_continuum.claims import label_legacy_fixture_evidence
+from vulcan_continuum.evidence.qualified_api import (
+    EVD014_REQUIREMENT_ID,
+    QualifiedEvidenceError,
+    QualifiedEvidenceView,
+    build_qualified_evidence_view,
+    refuse_inferred_success_label,
+    require_qualified_evidence_for_report,
+)
 
 CLM010_LEGACY_CLAIM_ID = "CLM-010-legacy-v0.1"
 CLM010_REQUIREMENT_ID = "CLM-010"
 
 _KNOWN_ADAPTER_MODES: frozenset[str] = frozenset(m.value for m in AdapterMode)
+_SUCCESSISH: frozenset[str] = frozenset(
+    {"PASS", "SUCCESS", "TASK_SUCCESS", "REPAIRED_SUCCESS", "OK", "SUCCEEDED"}
+)
 
 
 class ContinuumReportCardError(ValueError):
-    """Raised when a report card would misstate evidence scope (CLM-010)."""
+    """Raised when a report card would misstate evidence scope (CLM-010/EVD-014)."""
 
 
 def refuse_unlabeled_legacy_continuum_pass(episode: Mapping[str, Any]) -> None:
@@ -83,6 +95,73 @@ def refuse_missing_or_unknown_adapter_mode(
             )
 
 
+def refuse_invented_success_from_incomplete_evidence(
+    *,
+    binary_label: str | None,
+    qualified_evidence: QualifiedEvidenceView | Mapping[str, Any] | None,
+    trial_result_cards: Sequence[Mapping[str, Any]],
+    evidence_complete: bool | None = None,
+    capture_gaps: Mapping[str, str] | None = None,
+) -> None:
+    """EVD-014: refuse PASS/SUCCESS when evidence is incomplete or unqualified."""
+    if binary_label is None:
+        return
+    label = binary_label.strip().upper()
+    if label not in _SUCCESSISH:
+        return
+
+    gaps: list[str] = []
+    if capture_gaps:
+        gaps.extend(f"capture_gap:{k}={v}" for k, v in capture_gaps.items())
+    for idx, card in enumerate(trial_result_cards):
+        status = str(card.get("status", "")).strip().lower()
+        if status in {"incomplete", "gapped", "unknown", ""}:
+            gaps.append(f"interaction[{idx}].status={status or 'missing'}")
+        if card.get("evidence_incomplete") is True:
+            gaps.append(f"interaction[{idx}].evidence_incomplete")
+        if isinstance(card.get("capture_gaps"), Mapping) and card["capture_gaps"]:
+            gaps.append(f"interaction[{idx}].capture_gaps")
+
+    inferred_incomplete = (
+        evidence_complete is False
+        or bool(gaps)
+        or (capture_gaps is not None and bool(capture_gaps))
+    )
+
+    if qualified_evidence is None:
+        if inferred_incomplete or evidence_complete is False:
+            raise ContinuumReportCardError(
+                f"EVD-014 refuses inferred {label!r}: evidence incomplete/gapped "
+                "and no QualifiedEvidenceView supplied"
+            )
+        # Success without an explicit qualified view is refused — generators
+        # MUST consume the qualified evidence API.
+        raise ContinuumReportCardError(
+            f"EVD-014 refuses inferred {label!r}: report generators MUST consume "
+            "qualified evidence APIs (QualifiedEvidenceView required)"
+        )
+
+    try:
+        require_qualified_evidence_for_report(
+            qualified_evidence
+            if isinstance(qualified_evidence, QualifiedEvidenceView)
+            else None,
+            proposed_label=binary_label,
+        )
+        if not isinstance(qualified_evidence, QualifiedEvidenceView):
+            refuse_inferred_success_label(
+                qualified_evidence, proposed_label=binary_label
+            )
+    except QualifiedEvidenceError as exc:
+        raise ContinuumReportCardError(str(exc)) from exc
+
+    if inferred_incomplete:
+        raise ContinuumReportCardError(
+            f"EVD-014 refuses inferred {label!r} while interactions/capture "
+            f"declare incompleteness: {gaps!r}"
+        )
+
+
 def validate_continuum_claim_emission(
     episode: Mapping[str, Any],
     *,
@@ -115,9 +194,19 @@ def build_trial_report_card(
     predicates: Sequence[str] = (),
     evidence_links: Sequence[str] = (),
     generated_at: datetime | None = None,
+    qualified_evidence: QualifiedEvidenceView | Mapping[str, Any] | None = None,
+    evidence_complete: bool | None = None,
+    capture_gaps: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Build a structured Continuum trial report card with prominent ADAPTER_MODE."""
     refuse_missing_or_unknown_adapter_mode(trial_result_cards)
+    refuse_invented_success_from_incomplete_evidence(
+        binary_label=binary_label,
+        qualified_evidence=qualified_evidence,
+        trial_result_cards=trial_result_cards,
+        evidence_complete=evidence_complete,
+        capture_gaps=capture_gaps,
+    )
     when = generated_at or datetime.now(timezone.utc)
     adapter_modes = [str(card["ADAPTER_MODE"]).strip() for card in trial_result_cards]
     primary_mode = adapter_modes[-1] if adapter_modes else "none"
@@ -135,8 +224,16 @@ def build_trial_report_card(
             "CLM-001": "claims must be registered before external display",
             "CLM-004": "binary PASS requires predicates and evidence links",
             "CLM-010": "legacy fixture evidence is not live-agent effectiveness",
+            "EVD-014": "report generators must not infer missing success states",
         },
     }
+
+    if qualified_evidence is not None:
+        if isinstance(qualified_evidence, QualifiedEvidenceView):
+            card["qualified_evidence"] = qualified_evidence.model_dump(mode="json")
+        else:
+            card["qualified_evidence"] = dict(qualified_evidence)
+        card["requirement_ids"] = [EVD014_REQUIREMENT_ID]
 
     if binary_label is not None:
         ep = dict(episode) if episode is not None else {}

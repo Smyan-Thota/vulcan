@@ -39,8 +39,8 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVD-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | checklist completeness scoring | — | — | — | — |
 | EVD-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-012 | implemented_unqualified | — | — | — | — | — | — | — |
-| EVD-013 | unimplemented | — | — | — | — | — | — | — |
-| EVD-014 | unimplemented | — | — | — | — | — | — | — |
+| EVD-013 | implemented_unqualified | — | — | — | — | — | — | — |
+| EVD-014 | implemented_unqualified | — | — | — | — | — | — | — |
 | PRV-001 | unimplemented | — | — | — | — | — | — | — |
 | PRV-002 | unimplemented | — | — | — | — | — | — | — |
 | PRV-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | local-test HMAC signing stub | — | — | — | — |
@@ -110,7 +110,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPR-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-008 | unimplemented | — | — | — | — | — | — | — |
 | RPR-009 | unimplemented | — | — | — | — | — | — | — |
-| RPR-010 | unimplemented | — | — | — | — | — | — | — |
+| RPR-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-011 | unimplemented | — | — | — | — | — | — | — |
 | RPR-012 | unimplemented | — | — | — | — | — | — | — |
 | RPR-013 | unimplemented | — | — | — | — | — | — | — |

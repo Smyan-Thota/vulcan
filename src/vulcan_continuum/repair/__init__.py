@@ -1,5 +1,14 @@
 """Repair package: operator ladder, plans, independent authorization (RPR-001/002/004)."""
 
+from vulcan_continuum.repair.containment import (
+    RPR010_REQUIREMENT_ID,
+    UnsafeRepairDisposition,
+    UnsafeRepairError,
+    UnsafeRepairTermination,
+    disposition_payload,
+    refuse_failed_repair_label_for_unauthorized,
+    terminate_unsafe_or_unauthorized_repair,
+)
 from vulcan_continuum.repair.counterfactual import (
     CounterfactualPair,
     CounterfactualPairError,
@@ -69,6 +78,7 @@ __all__ = [
     "NUDGE_CLARIFY",
     "OBSERVE_ONLY",
     "RISK_TIER_ORDER",
+    "RPR010_REQUIREMENT_ID",
     "RepairAuthorization",
     "RepairAuthorizationError",
     "RepairOperator",
@@ -78,13 +88,19 @@ __all__ = [
     "RepairabilityClass",
     "Reversibility",
     "RiskTier",
+    "UnsafeRepairDisposition",
+    "UnsafeRepairError",
+    "UnsafeRepairTermination",
     "assert_ladder_ordering",
     "authorize_repair",
     "default_repair_registry",
+    "disposition_payload",
     "is_never_auto_applied",
     "ladder_ranks_observe_lt_nudge_lt_patch",
     "propose_repair",
+    "refuse_failed_repair_label_for_unauthorized",
     "risk_tier_less_risky",
+    "terminate_unsafe_or_unauthorized_repair",
     "IndependentOracle",
     "IndependentOracleVerdict",
     "OperatorUtility",

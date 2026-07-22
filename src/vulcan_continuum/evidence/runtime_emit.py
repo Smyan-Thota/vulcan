@@ -14,6 +14,10 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Protocol
 
 from vulcan_continuum.evidence.capture_gap import CaptureGap
+from vulcan_continuum.evidence.clock_metadata import (
+    ClockMetadata,
+    merge_clock_into_provenance,
+)
 from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
 from vulcan_continuum.evidence.model_evidence import (
@@ -61,6 +65,7 @@ class AdapterEvidenceContext:
         default_factory=lambda: ConcurrentSequenceAllocator(domain="adapter_evidence")
     )
     provenance_extras: dict[str, Any] = field(default_factory=dict)
+    clock_metadata: ClockMetadata | None = None
     tool_tracker: ToolCorrelationTracker | None = field(default=None, repr=False)
     emitted: list[EventEnvelope] = field(default_factory=list, repr=False)
     _model_request_emitted: bool = field(default=False, repr=False)
@@ -72,6 +77,11 @@ class AdapterEvidenceContext:
             )
         if not self.adapter_id.strip():
             raise EvidenceSinkError("adapter_id is required for EVD-005 emission")
+        # EVD-012: same clock provenance shape as harness ``_event_provenance``.
+        self.provenance_extras = merge_clock_into_provenance(
+            dict(self.provenance_extras),
+            self.clock_metadata,
+        )
         if self.tool_tracker is None:
             self.tool_tracker = ToolCorrelationTracker(
                 trial_id=self.trial_id,
@@ -81,11 +91,22 @@ class AdapterEvidenceContext:
                 sequence=self.sequence,
                 provenance_extras=dict(self.provenance_extras),
             )
+        else:
+            # Keep caller-supplied tracker aligned with merged clock provenance.
+            merged = merge_clock_into_provenance(
+                dict(self.tool_tracker.provenance_extras),
+                self.clock_metadata,
+            )
+            self.tool_tracker.provenance_extras = merged
 
     @property
     def active(self) -> bool:
         """True when a durable sink or callback is attached."""
         return self.evidence_log is not None or self.callback is not None
+
+    def event_provenance(self) -> dict[str, Any]:
+        """Provenance for emit paths — includes EVD-012 clock metadata."""
+        return dict(self.provenance_extras)
 
     def _deliver(self, envelope: EventEnvelope) -> EventEnvelope:
         self.emitted.append(envelope)
@@ -189,7 +210,7 @@ class AdapterEvidenceContext:
             actor=self.actor,
             evidence=evidence,
             monotonic_seq=self.sequence.next(),
-            provenance=dict(self.provenance_extras) or None,
+            provenance=self.event_provenance(),
         )
         self._model_request_emitted = True
         return self._deliver(envelope)
@@ -225,7 +246,7 @@ class AdapterEvidenceContext:
             actor=self.actor,
             evidence=evidence,
             monotonic_seq=self.sequence.next(),
-            provenance=dict(self.provenance_extras) or None,
+            provenance=self.event_provenance(),
         )
         return self._deliver(envelope)
 

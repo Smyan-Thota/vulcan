@@ -16,6 +16,11 @@ from vulcan_continuum.evidence.bundle import (
 from vulcan_continuum.evidence.clock_metadata import merge_clock_into_provenance
 from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
+from vulcan_continuum.evidence.observability_policy import (
+    ObservabilityPolicyError,
+    ObservabilityRequirementPolicy,
+    assert_seal_observability_policy,
+)
 from vulcan_continuum.evidence.sequence import ConcurrentSequenceAllocator, SequenceAllocatorError
 from vulcan_continuum.evidence.sandbox_effects import (
     SandboxBoundaryObserver,
@@ -90,6 +95,11 @@ from vulcan_continuum.replay.exact import (
 )
 
 AdapterSession = LiveAdapterSession | RecordedAdapterSession | SimulatedAdapterSession
+
+SEAL_GATE_SANDBOX_PASS_EVENT = "seal.gate.sandbox_boundary.pass"
+SEAL_GATE_SANDBOX_FAIL_EVENT = "seal.gate.sandbox_boundary.fail"
+SEAL_GATE_OBSERVABILITY_PASS_EVENT = "seal.gate.observability_policy.pass"
+SEAL_GATE_OBSERVABILITY_FAIL_EVENT = "seal.gate.observability_policy.fail"
 
 
 class TrialHarnessState(str, Enum):
@@ -177,6 +187,13 @@ class ContinuumTrialHarness:
     )
     _sandbox_context: SandboxIsolationContext | None = field(default=None, repr=False)
     _failover_history: list[ProviderFailoverDecision] = field(default_factory=list, repr=False)
+    _observability_policy: ObservabilityRequirementPolicy | None = field(
+        default=None, repr=False
+    )
+    _completeness_required_event_types: tuple[str, ...] = field(
+        default=(), repr=False
+    )
+    _completeness_required_artifacts: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def trial_id(self) -> str:
@@ -674,6 +691,56 @@ class ContinuumTrialHarness:
         except SandboxEffectError as exc:
             raise TrialHarnessError(str(exc)) from exc
 
+    def attach_observability_policy(
+        self,
+        policy: ObservabilityRequirementPolicy,
+        *,
+        completeness_required_event_types: tuple[str, ...] | list[str] | None = None,
+        completeness_required_artifacts: tuple[str, ...] | list[str] | None = None,
+    ) -> None:
+        """Attach observability policy / completeness checklist for seal-time gates."""
+        if self.is_terminal or self.state is TrialHarnessState.SEALING:
+            raise TrialHarnessError(
+                "cannot attach observability policy after sealing/terminal state"
+            )
+        try:
+            assert_seal_observability_policy(policy)
+        except ObservabilityPolicyError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._observability_policy = policy
+        if completeness_required_event_types is not None:
+            self._completeness_required_event_types = tuple(
+                str(x).strip() for x in completeness_required_event_types if str(x).strip()
+            )
+        if completeness_required_artifacts is not None:
+            self._completeness_required_artifacts = tuple(
+                str(x).strip() for x in completeness_required_artifacts if str(x).strip()
+            )
+
+    def configure_completeness_checklist(
+        self,
+        *,
+        required_event_types: tuple[str, ...] | list[str] | None = None,
+        required_artifacts: tuple[str, ...] | list[str] | None = None,
+    ) -> None:
+        """Declare completeness scoring inputs checked at seal (EVD-011/010)."""
+        if required_event_types is not None:
+            self._completeness_required_event_types = tuple(
+                str(x).strip() for x in required_event_types if str(x).strip()
+            )
+        if required_artifacts is not None:
+            self._completeness_required_artifacts = tuple(
+                str(x).strip() for x in required_artifacts if str(x).strip()
+            )
+        try:
+            assert_seal_observability_policy(
+                self._observability_policy,
+                completeness_required_event_types=self._completeness_required_event_types,
+                completeness_required_artifacts=self._completeness_required_artifacts,
+            )
+        except ObservabilityPolicyError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+
     @classmethod
     def register(
         cls,
@@ -870,8 +937,23 @@ class ContinuumTrialHarness:
             )
         return receipt
 
-    def seal(self, *, terminal_outcome: OutcomeKind) -> BundleManifest:
-        """Seal evidence into a portable bundle verified by ``DisconnectedVerifier``."""
+    def seal(
+        self,
+        *,
+        terminal_outcome: OutcomeKind,
+        require_sandbox_boundary_evidence: bool | None = None,
+        require_observability_policy_check: bool | None = None,
+        observability_policy: ObservabilityRequirementPolicy | None = None,
+        sandbox_boundary_categories: tuple[SideEffectCategory, ...] | list[SideEffectCategory] | None = None,
+    ) -> BundleManifest:
+        """Seal evidence into a portable bundle verified by ``DisconnectedVerifier``.
+
+        Seal-time gates (fail closed):
+        - Sandbox boundary evidence: when isolation was attached, defaults to
+          required; worker-only categories block seal (EVD-006).
+        - Observability policy: refuse CoT-required policy or completeness
+          checklists that demand raw chain-of-thought (EVD-011).
+        """
         self._assert_kill_not_engaged()
         self._assert_not_cancelled()
         if self.state is not TrialHarnessState.RUNNING:
@@ -879,6 +961,17 @@ class ContinuumTrialHarness:
                 f"seal requires running state (current={self.state.value})"
             )
         self._assert_run_kind_unchanged_since_registration()
+
+        if observability_policy is not None:
+            self._observability_policy = observability_policy
+
+        # Gates run while still RUNNING so a fail does not strand SEALING.
+        self._run_seal_sandbox_boundary_gate(
+            require=require_sandbox_boundary_evidence,
+            categories=sandbox_boundary_categories,
+        )
+        self._run_seal_observability_gate(require=require_observability_policy_check)
+
         self._transition(TrialHarnessState.SEALING)
         self._append_event(
             event_type="trial.sealing",
@@ -907,6 +1000,123 @@ class ContinuumTrialHarness:
         self._transition(TrialHarnessState.SEALED)
         self.terminal_outcome = terminal_outcome
         return manifest
+
+    def _run_seal_sandbox_boundary_gate(
+        self,
+        *,
+        require: bool | None,
+        categories: tuple[SideEffectCategory, ...] | list[SideEffectCategory] | None,
+    ) -> None:
+        """Seal-time EVD-006 gate: worker-only blocks when isolation attached."""
+        isolation_attached = self._sandbox_context is not None
+        must_check = require if require is not None else isolation_attached
+        if not must_check:
+            return
+
+        if self._sandbox_context is None:
+            self._append_event(
+                event_type=SEAL_GATE_SANDBOX_FAIL_EVENT,
+                actor="harness.seal",
+                payload={
+                    "gate": "sandbox_boundary",
+                    "passed": False,
+                    "reason": "isolation_not_attached",
+                    "requirement_id": "EVD-006",
+                },
+            )
+            raise TrialHarnessError(
+                "seal gate require_sandbox_boundary_evidence failed: "
+                "sandbox boundary context is not attached (EVD-006)"
+            )
+
+        observer = self._sandbox_context.boundary_observer
+        check_cats = (
+            list(categories)
+            if categories is not None
+            else list(SideEffectCategory)
+        )
+        worker_only: list[str] = []
+        checked: list[str] = []
+        for category in check_cats:
+            report = observer.compare(category)
+            # Only categories with any activity matter for worker-only refusal.
+            if report.worker_claim_count == 0 and report.boundary_count == 0:
+                continue
+            checked.append(category.value)
+            if report.sole_reliance_on_worker:
+                worker_only.append(category.value)
+
+        if worker_only:
+            self._append_event(
+                event_type=SEAL_GATE_SANDBOX_FAIL_EVENT,
+                actor="harness.seal",
+                payload={
+                    "gate": "sandbox_boundary",
+                    "passed": False,
+                    "worker_only_categories": worker_only,
+                    "checked_categories": checked,
+                    "requirement_id": "EVD-006",
+                },
+            )
+            raise TrialHarnessError(
+                "seal gate require_sandbox_boundary_evidence failed: "
+                f"worker-only categories={worker_only!r} (EVD-006)"
+            )
+
+        self._append_event(
+            event_type=SEAL_GATE_SANDBOX_PASS_EVENT,
+            actor="harness.seal",
+            payload={
+                "gate": "sandbox_boundary",
+                "passed": True,
+                "checked_categories": checked,
+                "isolation_attached": True,
+                "requirement_id": "EVD-006",
+            },
+        )
+
+    def _run_seal_observability_gate(self, *, require: bool | None) -> None:
+        """Seal-time EVD-011 gate: refuse CoT-required policy/completeness."""
+        has_policy_or_checklist = (
+            self._observability_policy is not None
+            or bool(self._completeness_required_event_types)
+            or bool(self._completeness_required_artifacts)
+        )
+        must_check = require if require is not None else has_policy_or_checklist
+        if not must_check:
+            return
+
+        try:
+            audit = assert_seal_observability_policy(
+                self._observability_policy,
+                completeness_required_event_types=self._completeness_required_event_types,
+                completeness_required_artifacts=self._completeness_required_artifacts,
+            )
+        except ObservabilityPolicyError as exc:
+            self._append_event(
+                event_type=SEAL_GATE_OBSERVABILITY_FAIL_EVENT,
+                actor="harness.seal",
+                payload={
+                    "gate": "observability_policy",
+                    "passed": False,
+                    "reason": str(exc),
+                    "requirement_id": "EVD-011",
+                },
+            )
+            raise TrialHarnessError(
+                f"seal gate observability policy failed: {exc}"
+            ) from exc
+
+        self._append_event(
+            event_type=SEAL_GATE_OBSERVABILITY_PASS_EVENT,
+            actor="harness.seal",
+            payload={
+                "gate": "observability_policy",
+                "passed": True,
+                "audit": audit,
+                "requirement_id": "EVD-011",
+            },
+        )
 
     def cancel(self) -> OutcomeKind:
         """Cancel the trial; late privileged actions fail closed."""
