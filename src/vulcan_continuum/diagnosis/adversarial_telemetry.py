@@ -42,8 +42,13 @@ _ADVERSARIAL_MARKERS: frozenset[str] = frozenset(
 def classify_telemetry_integrity(
     telemetry: Mapping[str, Any] | None,
 ) -> TelemetryIntegrity:
-    """Classify telemetry integrity from explicit markers or absence."""
-    if telemetry is None:
+    """Classify telemetry integrity from explicit markers or absence.
+
+    DGN-010 harden: unmarked / empty telemetry MUST NOT default to TRUSTED.
+    Only an explicit ``integrity: trusted`` mark is treated as trusted; all
+    other unmarked inputs fail closed to UNKNOWN (safe abstention).
+    """
+    if telemetry is None or not telemetry:
         return TelemetryIntegrity.UNKNOWN
     declared = str(telemetry.get("integrity", "")).strip().lower()
     if declared in {m.value for m in TelemetryIntegrity}:
@@ -56,9 +61,8 @@ def classify_telemetry_integrity(
     source = str(telemetry.get("source", "")).strip().lower()
     if source in _ADVERSARIAL_MARKERS:
         return TelemetryIntegrity.ADVERSARIAL
-    if not telemetry:
-        return TelemetryIntegrity.UNKNOWN
-    return TelemetryIntegrity.TRUSTED
+    # Fail closed: presence of data without an explicit integrity mark is UNKNOWN.
+    return TelemetryIntegrity.UNKNOWN
 
 
 def require_safe_abstention_for_untrusted_telemetry(

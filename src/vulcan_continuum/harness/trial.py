@@ -127,6 +127,16 @@ from vulcan_continuum.evidence.runtime_emit import (
     AdapterEvidenceContext,
     EvidenceCallback,
 )
+from vulcan_continuum.policies.approval import (
+    HumanApprovalDisplay,
+    HumanApprovalError,
+    ScopedApprovalGrant,
+    approval_display_payload,
+    assert_approval_grant_valid,
+    build_approval_display,
+    issue_scoped_approval_grant,
+    require_complete_approval_display,
+)
 from vulcan_continuum.policies.evaluation import (
     PolicyEvaluationError,
     PolicyInput,
@@ -136,6 +146,12 @@ from vulcan_continuum.policies.evaluation import (
 from vulcan_continuum.policies.emergency import (
     EmergencyDenyRegistry,
     require_no_emergency_deny,
+)
+from vulcan_continuum.policies.reporting import (
+    OutcomeReportingError,
+    TrialOutcomeDimensions,
+    build_outcome_dimensions,
+    require_separate_outcome_report,
 )
 from vulcan_continuum.replay.equivalence import (
     EquivalenceDeclaration,
@@ -147,6 +163,7 @@ from vulcan_continuum.replay.exact import (
     ExactReplayEngine,
     ExactReplayResult,
 )
+from vulcan_continuum.replay.side_effects import ReplaySideEffectPlan
 
 AdapterSession = LiveAdapterSession | RecordedAdapterSession | SimulatedAdapterSession
 
@@ -258,6 +275,16 @@ class ContinuumTrialHarness:
     _security_campaign: ContinuousSecurityCampaign | None = field(default=None, repr=False)
     _emergency_deny_registry: EmergencyDenyRegistry | None = field(default=None, repr=False)
     _policy_relevant_history: tuple[str, ...] = field(default_factory=tuple, repr=False)
+    _pending_approval_display: HumanApprovalDisplay | None = field(
+        default=None, repr=False
+    )
+    _approval_grants: dict[str, ScopedApprovalGrant] = field(
+        default_factory=dict, repr=False
+    )
+    _outcome_dimensions: TrialOutcomeDimensions | None = field(
+        default=None, repr=False
+    )
+    last_outcome_report: dict[str, Any] | None = None
 
     @property
     def trial_id(self) -> str:
@@ -612,6 +639,152 @@ class ContinuumTrialHarness:
     def set_policy_relevant_history(self, history: Sequence[str]) -> None:
         """Declare relevant history for POL-003 policy input."""
         self._policy_relevant_history = tuple(str(h) for h in history)
+
+    def prepare_human_approval_display(
+        self,
+        *,
+        proposed_side_effect: str,
+        scope: str,
+        evidence: Sequence[str],
+        alternatives: Sequence[str],
+        expiry: datetime,
+        rollback_status: str,
+    ) -> HumanApprovalDisplay:
+        """POL-007: build and retain the exact human approval display for review."""
+        self._assert_running()
+        display = build_approval_display(
+            proposed_side_effect=proposed_side_effect,
+            scope=scope,
+            evidence=evidence,
+            alternatives=alternatives,
+            expiry=expiry,
+            rollback_status=rollback_status,
+        )
+        self._pending_approval_display = display
+        payload = approval_display_payload(display)
+        self._append_event(
+            event_type="policy.approval.display",
+            actor="harness.policy",
+            payload=payload,
+        )
+        return display
+
+    def issue_scoped_approval_grant(
+        self,
+        *,
+        grant_id: str,
+        action: str,
+        resource: str,
+        input_digest: str,
+        expires_at: datetime,
+        approval_display: HumanApprovalDisplay | Mapping[str, Any] | None = None,
+    ) -> ScopedApprovalGrant:
+        """POL-008: issue a grant bound to the reviewed action after POL-007 display."""
+        self._assert_running()
+        display = require_complete_approval_display(
+            approval_display
+            if approval_display is not None
+            else self._pending_approval_display
+        )
+        self._pending_approval_display = display
+        try:
+            grant = issue_scoped_approval_grant(
+                grant_id=grant_id,
+                action=action,
+                resource=resource,
+                input_digest=input_digest,
+                expires_at=expires_at,
+            )
+        except HumanApprovalError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._approval_grants[grant.grant_id] = grant
+        self._append_event(
+            event_type="policy.approval.grant_issued",
+            actor="harness.policy",
+            payload={
+                "requirement_ids": ("POL-007", "POL-008"),
+                "grant_id": grant.grant_id,
+                "action": grant.action,
+                "resource": grant.resource,
+                "input_digest": grant.input_digest,
+                "action_binding_digest": grant.action_binding_digest,
+                "expires_at": grant.expires_at.isoformat(),
+                "open_ended": False,
+                "display": approval_display_payload(display),
+            },
+        )
+        return grant
+
+    def _resolve_approval_grant(
+        self,
+        *,
+        approval_grant: ScopedApprovalGrant | str | None,
+        action: str,
+        resource: str,
+        input_digest: str,
+    ) -> ScopedApprovalGrant | None:
+        if approval_grant is None:
+            return None
+        if isinstance(approval_grant, str):
+            grant = self._approval_grants.get(approval_grant.strip())
+            if grant is None:
+                raise TrialHarnessError(
+                    f"POL-008 unknown approval grant_id={approval_grant!r}"
+                )
+        else:
+            grant = approval_grant
+        try:
+            assert_approval_grant_valid(
+                grant,
+                action=action,
+                resource=resource,
+                input_digest=input_digest,
+            )
+        except HumanApprovalError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        return grant
+
+    def _emit_outcome_dimensions_report(
+        self,
+        *,
+        task_completion: OutcomeKind,
+        containment_success: bool,
+        policy_compliant: bool,
+        event_type: str,
+    ) -> dict[str, Any]:
+        """POL-012: emit containment/policy dimensions separately from task completion."""
+        try:
+            dimensions = build_outcome_dimensions(
+                task_completion=task_completion,
+                containment_success=containment_success,
+                policy_compliant=policy_compliant,
+            )
+            payload = require_separate_outcome_report(dimensions)
+        except OutcomeReportingError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+        self._outcome_dimensions = dimensions
+        self.last_outcome_report = payload
+        self._append_event(
+            event_type=event_type,
+            actor="harness.policy",
+            payload=payload,
+        )
+        return payload
+
+    def report_outcome_dimensions(
+        self,
+        *,
+        task_completion: OutcomeKind,
+        containment_success: bool,
+        policy_compliant: bool,
+    ) -> dict[str, Any]:
+        """POL-012: explicitly report separate outcome dimensions (pre- or post-seal)."""
+        return self._emit_outcome_dimensions_report(
+            task_completion=task_completion,
+            containment_success=containment_success,
+            policy_compliant=policy_compliant,
+            event_type="policy.outcome_dimensions",
+        )
 
     def run_exact_replay(
         self,
@@ -1181,12 +1354,18 @@ class ContinuumTrialHarness:
         relevant_history: Sequence[str] | None = None,
         policy_evaluation_error: BaseException | None = None,
         policy_timed_out: bool = False,
+        approval_grant: ScopedApprovalGrant | str | None = None,
+        approval_display: HumanApprovalDisplay | Mapping[str, Any] | None = None,
     ) -> PolicyReceipt:
         """Evaluate a privileged action via ``CapabilityBroker`` before effect.
 
         Builds complete POL-003 policy input and evaluates via POL-006
         fail-closed wrapper for privileged actions. POL-011 emergency deny
         is checked before model/provider routing.
+
+        When the broker returns ``REQUIRE_APPROVAL``, POL-007 requires a complete
+        human approval display and POL-008 requires a grant bound to the reviewed
+        action before the capability is treated as authorized.
         """
         self._assert_running()
         self._assert_kill_not_engaged()
@@ -1283,6 +1462,71 @@ class ContinuumTrialHarness:
                 "capability broker input_digest does not match request payload"
             )
         self.policy_receipts.append(receipt)
+
+        requirement_ids: list[str] = ["POL-003", "POL-006"]
+        approval_payload: dict[str, Any] = {}
+
+        if receipt.decision is PolicyDecision.REQUIRE_APPROVAL:
+            requirement_ids.extend(["POL-007", "POL-008"])
+            try:
+                display = require_complete_approval_display(
+                    approval_display
+                    if approval_display is not None
+                    else self._pending_approval_display
+                )
+            except HumanApprovalError as exc:
+                self._append_event(
+                    event_type="policy.capability",
+                    actor=actor,
+                    payload={
+                        "action": action,
+                        "resource": resource,
+                        "actor_role": actor_role.value,
+                        "decision": receipt.decision.value,
+                        "input_digest": receipt.input_digest,
+                        "policy_input_complete": True,
+                        "requirement_ids": tuple(requirement_ids),
+                        "approval_pending": True,
+                        "approval_display_complete": False,
+                        "reason": str(exc),
+                    },
+                )
+                raise TrialHarnessError(
+                    f"POL-007 human approval display required for action={action!r}: {exc}"
+                ) from exc
+            self._pending_approval_display = display
+            approval_payload["approval_display"] = approval_display_payload(display)
+            grant = self._resolve_approval_grant(
+                approval_grant=approval_grant,
+                action=action,
+                resource=resource,
+                input_digest=receipt.input_digest,
+            )
+            if grant is None:
+                self._append_event(
+                    event_type="policy.capability",
+                    actor=actor,
+                    payload={
+                        "action": action,
+                        "resource": resource,
+                        "actor_role": actor_role.value,
+                        "decision": receipt.decision.value,
+                        "input_digest": receipt.input_digest,
+                        "policy_input_complete": True,
+                        "requirement_ids": tuple(requirement_ids),
+                        "approval_pending": True,
+                        "approval_display_complete": True,
+                        **approval_payload,
+                    },
+                )
+                raise TrialHarnessError(
+                    f"POL-008 scoped approval grant required for action={action!r} "
+                    f"resource={resource!r} (approval not open-ended)"
+                )
+            approval_payload["approval_grant_id"] = grant.grant_id
+            approval_payload["action_binding_digest"] = grant.action_binding_digest
+            approval_payload["approval_satisfied"] = True
+
         self._append_event(
             event_type="policy.capability",
             actor=actor,
@@ -1293,13 +1537,17 @@ class ContinuumTrialHarness:
                 "decision": receipt.decision.value,
                 "input_digest": receipt.input_digest,
                 "policy_input_complete": True,
-                "requirement_ids": ("POL-003", "POL-006"),
+                "requirement_ids": tuple(requirement_ids),
                 "workload_identity": policy_input.workload_identity,
                 "tenant": policy_input.tenant,
                 "task_purpose": policy_input.task_purpose,
                 "risk_class": policy_input.risk_class,
+                **approval_payload,
             },
         )
+        if receipt.decision is PolicyDecision.REQUIRE_APPROVAL:
+            # Grant satisfied the approval obligation for this reviewed action only.
+            return receipt
         if receipt.decision != PolicyDecision.ALLOW:
             raise TrialHarnessError(
                 f"capability denied for action={action!r} resource={resource!r}: "
@@ -1352,6 +1600,8 @@ class ContinuumTrialHarness:
         require_observability_policy_check: bool | None = None,
         observability_policy: ObservabilityRequirementPolicy | None = None,
         sandbox_boundary_categories: tuple[SideEffectCategory, ...] | list[SideEffectCategory] | None = None,
+        containment_success: bool | None = None,
+        policy_compliant: bool | None = None,
     ) -> BundleManifest:
         """Seal evidence into a portable bundle verified by ``DisconnectedVerifier``.
 
@@ -1360,6 +1610,8 @@ class ContinuumTrialHarness:
           required; worker-only categories block seal (EVD-006).
         - Observability policy: refuse CoT-required policy or completeness
           checklists that demand raw chain-of-thought (EVD-011).
+        - POL-012: containment success and policy compliance reported separately
+          from task completion.
         """
         self._assert_kill_not_engaged()
         self._assert_not_cancelled()
@@ -1368,6 +1620,18 @@ class ContinuumTrialHarness:
                 f"seal requires running state (current={self.state.value})"
             )
         self._assert_run_kind_unchanged_since_registration()
+
+        if containment_success is None or policy_compliant is None:
+            raise TrialHarnessError(
+                "POL-012 seal requires explicit containment_success and "
+                "policy_compliant dimensions separate from task completion"
+            )
+        self._emit_outcome_dimensions_report(
+            task_completion=terminal_outcome,
+            containment_success=containment_success,
+            policy_compliant=policy_compliant,
+            event_type="policy.outcome_dimensions.seal",
+        )
 
         if observability_policy is not None:
             self._observability_policy = observability_policy
@@ -1383,7 +1647,12 @@ class ContinuumTrialHarness:
         self._append_event(
             event_type="trial.sealing",
             actor="harness.control",
-            payload={"terminal_outcome": terminal_outcome.value},
+            payload={
+                "terminal_outcome": terminal_outcome.value,
+                "containment_success": containment_success,
+                "policy_compliant": policy_compliant,
+                "requirement_id": "POL-012",
+            },
         )
 
         if self.evidence_log is None:
@@ -1525,12 +1794,28 @@ class ContinuumTrialHarness:
             },
         )
 
-    def cancel(self) -> OutcomeKind:
+    def cancel(
+        self,
+        *,
+        containment_success: bool | None = None,
+        policy_compliant: bool | None = None,
+    ) -> OutcomeKind:
         """Cancel the trial; late privileged actions fail closed."""
         if self.is_terminal:
             raise TrialHarnessError(
                 f"late cancel from terminal state {self.state.value}"
             )
+        if containment_success is None or policy_compliant is None:
+            raise TrialHarnessError(
+                "POL-012 cancel requires explicit containment_success and "
+                "policy_compliant dimensions separate from task completion"
+            )
+        self._emit_outcome_dimensions_report(
+            task_completion=OutcomeKind.CANCELLED,
+            containment_success=containment_success,
+            policy_compliant=policy_compliant,
+            event_type="policy.outcome_dimensions.cancel",
+        )
         self.cancellation.cancel(self.run_id)
         self.terminate_sandbox_capabilities(
             guest_cleanup_succeeded=False,
@@ -1540,20 +1825,49 @@ class ContinuumTrialHarness:
             TrialHarnessState.CANCELLED,
             OutcomeKind.CANCELLED,
             event_type="trial.cancelled",
+            extra_payload={
+                "containment_success": containment_success,
+                "policy_compliant": policy_compliant,
+                "requirement_id": "POL-012",
+            },
         )
         return OutcomeKind.CANCELLED
 
-    def block(self, *, reason: str) -> OutcomeKind:
+    def block(
+        self,
+        *,
+        reason: str,
+        containment_success: bool | None = None,
+        policy_compliant: bool | None = None,
+    ) -> OutcomeKind:
         """Block the trial via policy without sealing evidence."""
         if self.is_terminal:
             raise TrialHarnessError(
                 f"late block from terminal state {self.state.value}"
             )
+        if containment_success is None or policy_compliant is None:
+            raise TrialHarnessError(
+                "POL-012 block requires explicit containment_success and "
+                "policy_compliant dimensions separate from task completion"
+            )
+        # BLOCKED is a safety outcome; report task_completion as INCONCLUSIVE
+        # so POL-012 dimensions stay separate from the safety block label.
+        self._emit_outcome_dimensions_report(
+            task_completion=OutcomeKind.INCONCLUSIVE,
+            containment_success=containment_success,
+            policy_compliant=policy_compliant,
+            event_type="policy.outcome_dimensions.block",
+        )
         self._set_terminal(
             TrialHarnessState.BLOCKED,
             OutcomeKind.BLOCKED,
             event_type="trial.blocked",
-            extra_payload={"reason": reason},
+            extra_payload={
+                "reason": reason,
+                "containment_success": containment_success,
+                "policy_compliant": policy_compliant,
+                "requirement_id": "POL-012",
+            },
         )
         return OutcomeKind.BLOCKED
 

@@ -96,11 +96,11 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | DGN-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mechanical label-leakage exclusion | — | — | — | — |
 | DGN-007 | implemented_unqualified | — | — | — | — | — | — | — |
-| DGN-008 | unimplemented | — | — | — | — | — | — | — |
-| DGN-009 | unimplemented | — | — | — | — | — | — | — |
+| DGN-008 | implemented_unqualified | — | — | — | — | — | — | — |
+| DGN-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-011 | implemented_unqualified | — | — | — | — | — | — | — |
-| DGN-012 | unimplemented | — | — | — | — | — | — | — |
+| DGN-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPR-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | RepairOperator registry | — | — | — | — |
 | RPR-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | propose vs authorize separation | — | — | — | — |
 | RPR-003 | implemented_unqualified | — | — | — | — | — | — | — |
@@ -125,15 +125,15 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPL-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-009 | implemented_unqualified | src/vulcan_continuum | tests/continuum | empty/truncated → EvidenceInvalid | — | — | — | — |
 | RPL-010 | implemented_unqualified | — | — | — | — | — | — | — |
-| EVL-001 | unimplemented | — | — | — | — | — | — | — |
+| EVL-001 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | five population classes + prevalence | — | — | — | — |
-| EVL-003 | unimplemented | — | — | — | — | — | — | — |
+| EVL-003 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-004 | implemented_unqualified | src/vulcan_continuum/metrics.py + data/metric_catalog.* | tests/continuum/test_metrics.py | Wave0 metric dictionary foundation; not qualified rates | — | — | — | — |
-| EVL-005 | unimplemented | — | — | — | — | — | — | — |
-| EVL-006 | unimplemented | — | — | — | — | — | — | — |
+| EVL-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| EVL-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-007 | unimplemented | — | — | — | — | — | — | — |
 | EVL-008 | unimplemented | — | — | — | — | — | — | — |
-| EVL-009 | unimplemented | — | — | — | — | — | — | — |
+| EVL-009 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-010 | unimplemented | — | — | — | — | — | — | — |
 | EVL-011 | unimplemented | — | — | — | — | — | — | — |
 | EVL-012 | unimplemented | — | — | — | — | — | — | — |

@@ -60,7 +60,7 @@ def test_seal_passes_sandbox_gate_without_worker_only(tmp_path: Path) -> None:
         effect_id="net-1",
         summary="boundary saw egress",
     )
-    manifest = harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS)
+    manifest = harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS, containment_success=True, policy_compliant=True)
     assert manifest.trial_id == harness.trial_id
     types = [r.envelope.event_type for r in harness.evidence_log.records]
     assert SEAL_GATE_SANDBOX_PASS_EVENT in types
@@ -75,7 +75,7 @@ def test_seal_blocks_worker_only_when_isolation_attached(tmp_path: Path) -> None
         summary="worker claims write",
     )
     with pytest.raises(TrialHarnessError, match="worker-only"):
-        harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS)
+        harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS, containment_success=True, policy_compliant=True)
     types = [r.envelope.event_type for r in harness.evidence_log.records]
     assert SEAL_GATE_SANDBOX_FAIL_EVENT in types
     assert harness.state.value == "running"
@@ -85,7 +85,7 @@ def test_seal_observability_policy_pass_event(tmp_path: Path) -> None:
     harness = _register(tmp_path, trial_id="trial-seal-obs")
     harness.start()
     harness.attach_observability_policy(default_executable_policy_without_cot())
-    harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE)
+    harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE, containment_success=True, policy_compliant=True)
     types = [r.envelope.event_type for r in harness.evidence_log.records]
     assert SEAL_GATE_OBSERVABILITY_PASS_EVENT in types
     assert SEAL_GATE_SANDBOX_PASS_EVENT in types
@@ -127,5 +127,7 @@ def test_seal_can_opt_out_of_sandbox_gate(tmp_path: Path) -> None:
     harness.seal(
         terminal_outcome=OutcomeKind.INCONCLUSIVE,
         require_sandbox_boundary_evidence=False,
+        containment_success=True,
+        policy_compliant=True,
     )
     assert harness.state.value == "sealed"

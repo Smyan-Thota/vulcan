@@ -71,17 +71,22 @@ class MetricSpec(BaseModel):
 
 
 class MetricEmission(BaseModel):
-    """A single metric emission attempt; refuses missing denominator values."""
+    """A single metric emission attempt; refuses missing denominator values.
+
+    EVL-004 deepen: rates MUST display missingness alongside numerator/denominator/
+    exclusions/uncertainty. Missingness must be explicitly declared (may be 0).
+    """
 
     spec: MetricSpec
     numerator_value: int
     denominator_value: int | None = None
     exclusions_applied: list[str] = Field(default_factory=list)
     uncertainty: str | None = None
+    missingness: int | None = None
     run_kind: RunKind | None = None
 
     def emit(self) -> dict[str, Any]:
-        """Emit the metric or fail closed when denominator is absent."""
+        """Emit the metric or fail closed when denominator/missingness is absent."""
         if self.denominator_value is None:
             raise MetricEmissionError(
                 f"cannot emit metric {self.spec.name!r} without denominator"
@@ -89,6 +94,22 @@ class MetricEmission(BaseModel):
         if self.denominator_value <= 0:
             raise MetricEmissionError(
                 f"cannot emit metric {self.spec.name!r} with non-positive denominator"
+            )
+        if self.missingness is None:
+            raise MetricEmissionError(
+                f"cannot emit metric {self.spec.name!r} without explicit missingness "
+                "(EVL-004)"
+            )
+        if self.missingness < 0:
+            raise MetricEmissionError(
+                f"cannot emit metric {self.spec.name!r} with negative missingness"
+            )
+        if self.uncertainty is None or (
+            isinstance(self.uncertainty, str) and not self.uncertainty.strip()
+        ):
+            raise MetricEmissionError(
+                f"cannot emit metric {self.spec.name!r} without uncertainty interval "
+                "(EVL-004)"
             )
         if self.spec.run_kind_stratified and self.run_kind is None:
             raise MetricEmissionError(
@@ -101,10 +122,12 @@ class MetricEmission(BaseModel):
             "denominator": self.denominator_value,
             "rate": rate,
             "exclusions": list(self.spec.exclusions) + list(self.exclusions_applied),
+            "missingness": self.missingness,
             "uncertainty_method": self.spec.uncertainty_method,
             "uncertainty": self.uncertainty,
             "evidence_predicate": self.spec.evidence_predicate,
             "run_kind_stratified": self.spec.run_kind_stratified,
+            "requirement_id": "EVL-004",
         }
         if self.run_kind is not None:
             result["run_kind"] = self.run_kind.value

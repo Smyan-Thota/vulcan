@@ -128,7 +128,7 @@ def test_register_transitions_through_sealed_with_verified_bundle(tmp_path: Path
         destination=NetworkDestination(host="api.provider.example", protocol="https"),
     )
 
-    manifest = harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE)
+    manifest = harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE, containment_success=True, policy_compliant=True)
     assert harness.state is TrialHarnessState.SEALED
     assert harness.terminal_outcome is OutcomeKind.INCONCLUSIVE
     assert manifest.manifest_digest is not None
@@ -250,7 +250,7 @@ def test_hostile_missing_isolation_fails_closed(tmp_path: Path) -> None:
 def test_cancel_and_late_action_fail_closed(tmp_path: Path) -> None:
     harness = _register_harness(tmp_path)
     harness.start()
-    outcome = harness.cancel()
+    outcome = harness.cancel(containment_success=True, policy_compliant=True)
     assert outcome is OutcomeKind.CANCELLED
     assert harness.state is TrialHarnessState.CANCELLED
     assert harness.terminal_outcome is OutcomeKind.CANCELLED
@@ -261,7 +261,7 @@ def test_cancel_and_late_action_fail_closed(tmp_path: Path) -> None:
 
 def test_block_sets_distinct_blocked_outcome(tmp_path: Path) -> None:
     harness = _register_harness(tmp_path)
-    outcome = harness.block(reason="default_deny")
+    outcome = harness.block(reason="default_deny", containment_success=True, policy_compliant=False)
     assert outcome is OutcomeKind.BLOCKED
     assert harness.terminal_outcome is OutcomeKind.BLOCKED
     assert harness.terminal_outcome is not OutcomeKind.TASK_SUCCESS
@@ -277,7 +277,7 @@ def test_registered_run_kind_is_fixed_through_seal(tmp_path: Path) -> None:
     harness = _register_harness(tmp_path)
     assert harness._registered_run_kind is RunKind.SYNTHETIC
     harness.start()
-    manifest = harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE)
+    manifest = harness.seal(terminal_outcome=OutcomeKind.INCONCLUSIVE, containment_success=True, policy_compliant=True)
     assert manifest.manifest_digest is not None
     assert harness._registered_run_kind is RunKind.SYNTHETIC
 

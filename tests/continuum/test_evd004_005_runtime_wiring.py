@@ -193,4 +193,4 @@ def test_harness_invoke_adapter_forwards_evidence(tmp_path: Path) -> None:
     assert MODEL_REQUEST_EVENT in types
     assert TOOL_OBSERVATION_EVENT in types
 
-    harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS)
+    harness.seal(terminal_outcome=OutcomeKind.TASK_SUCCESS, containment_success=True, policy_compliant=True)

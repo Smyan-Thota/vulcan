@@ -64,15 +64,32 @@ def test_metric_emission_succeeds_with_denominator() -> None:
         numerator_value=8,
         denominator_value=10,
         uncertainty="0.55-0.91",
+        missingness=0,
         run_kind=RunKind.EXECUTABLE,
     )
     result = emission.emit()
     assert result["numerator"] == 8
     assert result["denominator"] == 10
+    assert result["missingness"] == 0
+    assert result["uncertainty"] == "0.55-0.91"
     assert result["rate"] == pytest.approx(0.8)
     assert result["evidence_predicate"] == "oracle_labeled_positive"
     assert result["run_kind"] == "executable"
     assert result["run_kind_stratified"] is True
+    assert result["requirement_id"] == "EVL-004"
+
+
+def test_metric_emission_requires_explicit_missingness() -> None:
+    emission = MetricEmission(
+        spec=_spec(),
+        numerator_value=1,
+        denominator_value=2,
+        uncertainty="0.1-0.9",
+        missingness=None,
+        run_kind=RunKind.SYNTHETIC,
+    )
+    with pytest.raises(MetricEmissionError, match="missingness"):
+        emission.emit()
 
 
 def test_metric_spec_rejects_empty_evidence_predicate() -> None:
@@ -103,7 +120,13 @@ def test_metric_emission_rejects_negative_denominator() -> None:
 
 
 def test_stratified_metric_requires_run_kind_on_emit() -> None:
-    emission = MetricEmission(spec=_spec(), numerator_value=1, denominator_value=2)
+    emission = MetricEmission(
+        spec=_spec(),
+        numerator_value=1,
+        denominator_value=2,
+        uncertainty="0.1-0.9",
+        missingness=0,
+    )
     with pytest.raises(MetricEmissionError, match="without run_kind"):
         emission.emit()
 
