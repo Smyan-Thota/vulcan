@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from vulcan_continuum.evidence.envelope import EventEnvelope
+from vulcan_continuum.evidence.sequence import ConcurrentSequenceAllocator
 
 EVD004_REQUIREMENT_ID = "EVD-004"
 
@@ -73,27 +74,47 @@ class ToolCorrelationTracker:
     run_id: str
     trace_id: str
     actor: str
+    sequence: ConcurrentSequenceAllocator | None = None
+    provenance_extras: dict[str, Any] = field(default_factory=dict)
     _events_by_correlation: dict[str, list[EventEnvelope]] = field(
         default_factory=dict
     )
-    _seq: int = 0
+    _owned_sequence: ConcurrentSequenceAllocator | None = field(
+        default=None, repr=False, init=False
+    )
+
+    def __post_init__(self) -> None:
+        # Prefer a shared ConcurrentSequenceAllocator (EVD-008). A private
+        # int counter is only used when no allocator is attached — never copy it.
+        if self.sequence is None:
+            self._owned_sequence = ConcurrentSequenceAllocator(
+                domain=f"tool_corr:{self.trial_id}:{self.run_id}"
+            )
+            self.sequence = self._owned_sequence
 
     def _next_seq(self) -> int:
-        self._seq += 1
-        return self._seq
+        if self.sequence is not None:
+            return self.sequence.next()
+        # Unreachable when __post_init__ ran; keep fail-closed path.
+        raise ToolCorrelationError(
+            "sequence allocator missing; refuse copied local counter (EVD-008)"
+        )
 
     def _base_kwargs(self, *, correlation_id: str) -> dict[str, Any]:
+        provenance = {
+            "component": "tool_correlation_tracker",
+            "requirement_id": EVD004_REQUIREMENT_ID,
+            "correlation_id": correlation_id,
+        }
+        if self.provenance_extras:
+            provenance.update(self.provenance_extras)
         return {
             "trial_id": self.trial_id,
             "run_id": self.run_id,
             "trace_id": self.trace_id,
             "actor": self.actor,
             "wall_time": datetime.now(timezone.utc),
-            "provenance": {
-                "component": "tool_correlation_tracker",
-                "requirement_id": EVD004_REQUIREMENT_ID,
-                "correlation_id": correlation_id,
-            },
+            "provenance": provenance,
         }
 
     def _record(self, envelope: EventEnvelope) -> EventEnvelope:

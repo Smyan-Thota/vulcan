@@ -267,6 +267,7 @@ class InvokeGateResult:
     allowed: bool
     audit: tuple[str, ...]
     notes: tuple[str, ...] = ()
+    tool_decisions: tuple[ToolAuthDecision, ...] = ()
 
 
 def apply_invoke_gates(
@@ -280,6 +281,7 @@ def apply_invoke_gates(
     """Run attached gates; always returns auditable gate evidence."""
     combined_audit: list[str] = []
     combined_notes: list[str] = [format_adapter_mode_label(mode)]
+    tool_decisions: tuple[ToolAuthDecision, ...] = ()
 
     if alias_probe is not None:
         outcome = run_adp009_invoke_gate(
@@ -301,12 +303,14 @@ def apply_invoke_gates(
         outcome = run_adp010_invoke_gate(tool_auth, request)
         combined_audit.extend(outcome.audit)
         combined_notes.extend(outcome.notes)
+        tool_decisions = outcome.tool_decisions
         if not outcome.allowed:
             combined_audit.append("invoke_refused_adp010")
             return InvokeGateResult(
                 allowed=False,
                 audit=tuple(combined_audit),
                 notes=tuple(combined_notes),
+                tool_decisions=tool_decisions,
             )
 
     if alias_probe is not None or tool_auth is not None:
@@ -315,4 +319,5 @@ def apply_invoke_gates(
         allowed=True,
         audit=tuple(combined_audit),
         notes=tuple(combined_notes),
+        tool_decisions=tool_decisions,
     )

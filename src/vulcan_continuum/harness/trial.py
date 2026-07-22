@@ -62,6 +62,10 @@ from vulcan_continuum.adapters.session import (
     SimulatedAdapterSession,
     TrialInteractionResult,
 )
+from vulcan_continuum.evidence.runtime_emit import (
+    AdapterEvidenceContext,
+    EvidenceCallback,
+)
 from vulcan_continuum.replay.exact import (
     CAPTURED_RESPONSE_EVENT_TYPE,
     ExactReplayEngine,
@@ -254,8 +258,17 @@ class ContinuumTrialHarness:
         fixture_name: str | None = None,
         script_key: str | None = None,
         auto_capture: bool = False,
+        evidence_log: EvidenceLog | None = None,
+        evidence_callback: EvidenceCallback | None = None,
+        evidence_context: AdapterEvidenceContext | None = None,
+        emit_evidence: bool = True,
     ) -> TrialInteractionResult:
-        """Invoke the bound adapter session and surface ADAPTER_MODE on the trial result."""
+        """Invoke the bound adapter session and surface ADAPTER_MODE on the trial result.
+
+        When ``emit_evidence`` is True (default) and an evidence sink is available
+        (explicit args or harness ``evidence_log``), forwards an
+        ``AdapterEvidenceContext`` so EVD-004/005 records are emitted.
+        """
         self._assert_running()
         self._assert_kill_not_engaged()
         self._assert_not_cancelled(target=CancellationTarget.PROVIDERS)
@@ -264,22 +277,50 @@ class ContinuumTrialHarness:
             raise TrialHarnessError("adapter session is not bound")
         self._assert_registry_allows_invoke(session)
 
+        ev_ctx = evidence_context
+        if emit_evidence and ev_ctx is None:
+            sink_log = evidence_log if evidence_log is not None else self.evidence_log
+            if sink_log is not None or evidence_callback is not None:
+                adapter_id = self._bound_adapter_id or session.session_id
+                req_map = request or {}
+                provider = str(req_map.get("provider") or "unknown")
+                ev_ctx = AdapterEvidenceContext(
+                    trial_id=self.trial_id,
+                    run_id=self.run_id,
+                    trace_id=self.trace_id,
+                    actor="harness.adapter",
+                    adapter_id=adapter_id,
+                    provider=provider,
+                    evidence_log=sink_log,
+                    callback=evidence_callback,
+                    provenance_extras={"run_kind": self.run_kind.value},
+                )
+
         if isinstance(session, LiveAdapterSession):
             if request is None:
                 raise TrialHarnessError("live adapter invoke requires request mapping")
-            result = session.invoke(request)
+            result = session.invoke(
+                request,
+                evidence_context=ev_ctx,
+            )
         elif isinstance(session, RecordedAdapterSession):
             if fixture_name is None:
                 raise TrialHarnessError(
                     "recorded adapter invoke requires fixture_name"
                 )
+            # Recorded path does not emit live/sim EVD-004/005 lifecycle —
+            # fixtures are not a substitute for live evidence (no silent fallback).
             result = session.invoke(fixture_name=fixture_name)
         elif isinstance(session, SimulatedAdapterSession):
             if script_key is None:
                 raise TrialHarnessError(
                     "simulated adapter invoke requires script_key"
                 )
-            result = session.invoke(request, script_key=script_key)
+            result = session.invoke(
+                request,
+                script_key=script_key,
+                evidence_context=ev_ctx,
+            )
         else:
             _: Never = session
             raise TrialHarnessError(f"unsupported adapter session type: {type(_)!r}")

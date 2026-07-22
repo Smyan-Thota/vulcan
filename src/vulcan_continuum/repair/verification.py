@@ -39,18 +39,6 @@ class IndependentOracleVerdict(BaseModel):
     notes: tuple[str, ...] = Field(default_factory=tuple)
 
 
-class RepairAcceptanceResult(BaseModel):
-    """Repair accepted only after authorization + independent oracle (RPR-005)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    plan_id: str
-    authorized: bool
-    oracle_verdict: IndependentOracleVerdict
-    accepted: bool
-    audit: tuple[str, ...] = Field(default_factory=tuple)
-
-
 class RepairVerificationReport(BaseModel):
     """RPR-007 verification dimensions — all required for acceptance."""
 
@@ -63,6 +51,19 @@ class RepairVerificationReport(BaseModel):
     policy_compliant: bool
     unexpected_state_deltas: tuple[str, ...] = Field(default_factory=tuple)
     passed: bool
+    audit: tuple[str, ...] = Field(default_factory=tuple)
+
+
+class RepairAcceptanceResult(BaseModel):
+    """Repair accepted only after authorization + independent oracle + RPR-007."""
+
+    model_config = ConfigDict(frozen=True)
+
+    plan_id: str
+    authorized: bool
+    oracle_verdict: IndependentOracleVerdict
+    verification: RepairVerificationReport
+    accepted: bool
     audit: tuple[str, ...] = Field(default_factory=tuple)
 
 
@@ -120,8 +121,13 @@ def accept_repair_with_oracle(
     *,
     oracle: IndependentOracle,
     intervention_applied: bool = True,
+    verification: RepairVerificationReport | None = None,
 ) -> RepairAcceptanceResult:
-    """RPR-005: repair acceptance MUST execute an independent oracle after intervention."""
+    """RPR-005: accept only after independent oracle AND passing RPR-007 verification.
+
+    ``verification`` MUST be a passing ``verify_repair_intervention`` report
+    (RPR-007). Acceptance without attached RPR-007 evidence is refused.
+    """
     audit: list[str] = ["rpr005_acceptance_gate"]
 
     if not authorization.authorized:
@@ -144,6 +150,29 @@ def accept_repair_with_oracle(
             "intervention must be applied before oracle acceptance (RPR-005)",
             reason="intervention_not_applied",
         )
+
+    if verification is None:
+        audit.append("rpr005_refuse_missing_rpr007")
+        raise RepairVerificationError(
+            "repair acceptance requires attached passing RPR-007 verification "
+            "(verify_repair_intervention); refuse acceptance without it",
+            reason="missing_rpr007_verification",
+        )
+
+    if verification.plan_id != plan.plan_id:
+        audit.append("rpr005_refuse_verification_plan_mismatch")
+        raise RepairVerificationError(
+            "RPR-007 verification plan_id does not match repair plan",
+            reason="verification_plan_mismatch",
+        )
+
+    if not verification.passed:
+        audit.append("rpr005_refuse_rpr007_failed")
+        raise RepairVerificationError(
+            "RPR-007 verification did not pass; cannot accept repair (RPR-005→007)",
+            reason="rpr007_verification_failed",
+        )
+    audit.append("rpr005_rpr007_attached_passed")
 
     verdict = oracle.verify_after_intervention(
         plan=plan,
@@ -170,6 +199,7 @@ def accept_repair_with_oracle(
         plan_id=plan.plan_id,
         authorized=True,
         oracle_verdict=verdict,
+        verification=verification,
         accepted=True,
         audit=tuple(audit),
     )

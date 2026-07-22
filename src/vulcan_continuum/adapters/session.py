@@ -28,7 +28,13 @@ from vulcan_continuum.adapters.semantics import (
     extract_adp008_condition,
     resolve_adp008_from_transport,
 )
-from vulcan_continuum.adapters.tool_auth import ToolProtocolAuthStub
+from vulcan_continuum.adapters.tool_auth import ToolAuthDecision, ToolProtocolAuthStub
+from vulcan_continuum.evidence.log import EvidenceLog
+from vulcan_continuum.evidence.runtime_emit import (
+    AdapterEvidenceContext,
+    EvidenceCallback,
+    resolve_provider_from_request,
+)
 from vulcan_continuum.outcomes import OutcomeKind
 
 # Marker that identifies recorded fixture payloads. Live/simulated sessions MUST NEVER emit this.
@@ -310,6 +316,91 @@ def _failure_status_for(kind: ProviderFailureKind) -> InteractionStatus:
     return InteractionStatus.FAILED
 
 
+def _maybe_build_evidence_context(
+    *,
+    evidence_log: EvidenceLog | None,
+    evidence_callback: EvidenceCallback | None,
+    evidence_context: AdapterEvidenceContext | None,
+    request: Mapping[str, Any],
+    session_id: str,
+) -> AdapterEvidenceContext | None:
+    """Resolve optional EVD-004/005 sink; fail closed on conflicting wiring."""
+    if evidence_context is not None:
+        if evidence_log is not None or evidence_callback is not None:
+            raise AdapterIntegrityError(
+                "pass either evidence_context or evidence_log/callback, not both"
+            )
+        return evidence_context
+    if evidence_log is None and evidence_callback is None:
+        return None
+    # Minimal context for direct session invoke without harness identity.
+    # Callers (harness) should supply a fully populated AdapterEvidenceContext.
+    trial_id = str(request.get("trial_id") or session_id)
+    run_id = str(request.get("run_id") or session_id)
+    trace_id = str(request.get("trace_id") or ("0" * 32))
+    adapter_id = str(request.get("adapter_id") or session_id)
+    return AdapterEvidenceContext(
+        trial_id=trial_id,
+        run_id=run_id,
+        trace_id=trace_id if len(trace_id) >= 16 else ("0" * 32),
+        actor="adapter.session",
+        adapter_id=adapter_id,
+        provider=resolve_provider_from_request(request),
+        evidence_log=evidence_log,
+        callback=evidence_callback,
+    )
+
+
+def _emit_pre_invoke_model_evidence(
+    ctx: AdapterEvidenceContext | None,
+    request: Mapping[str, Any],
+) -> None:
+    if ctx is None or not ctx.active:
+        return
+    # Only emit when a model fingerprint is present; otherwise skip rather
+    # than invent requested_model (fail closed on invent path inside builder).
+    has_model = bool(
+        request.get("model")
+        or request.get("requested_alias")
+        or request.get("requested_model")
+    )
+    if has_model:
+        ctx.emit_model_request_from_invoke(request)
+
+
+def _emit_post_invoke_evidence(
+    ctx: AdapterEvidenceContext | None,
+    request: Mapping[str, Any],
+    *,
+    gate_tool_decisions: tuple[ToolAuthDecision, ...],
+    result: TrialInteractionResult,
+) -> TrialInteractionResult:
+    if ctx is None or not ctx.active:
+        return result
+    succeeded = result.status is InteractionStatus.SUCCESS
+    if gate_tool_decisions:
+        ctx.emit_tool_lifecycle_for_decisions(
+            decisions=gate_tool_decisions,
+            invoke_succeeded=succeeded,
+            result_status="ok" if succeeded else "failed",
+        )
+    has_model = bool(
+        request.get("model")
+        or request.get("requested_alias")
+        or request.get("requested_model")
+    )
+    if has_model:
+        ctx.emit_model_response_from_result(
+            request,
+            payload=result.payload,
+            invoke_succeeded=succeeded,
+            provider_request_id=result.provider_request_id,
+            provider_response_id=result.provider_response_id,
+            usage_metadata=result.usage_metadata,
+        )
+    return result
+
+
 @dataclass
 class LiveAdapterSession:
     """Live-mode adapter session: external failure stays failed/inconclusive (ADP-004/005).
@@ -387,8 +478,26 @@ class LiveAdapterSession:
             session_id=self.session_id,
         )
 
-    def invoke(self, request: Mapping[str, Any]) -> TrialInteractionResult:
-        """Perform a live provider call; never fall back to fixtures (ADP-004/005)."""
+    def invoke(
+        self,
+        request: Mapping[str, Any],
+        *,
+        evidence_log: EvidenceLog | None = None,
+        evidence_callback: EvidenceCallback | None = None,
+        evidence_context: AdapterEvidenceContext | None = None,
+    ) -> TrialInteractionResult:
+        """Perform a live provider call; never fall back to fixtures (ADP-004/005).
+
+        Optional ``evidence_log`` / ``evidence_callback`` / ``evidence_context``
+        wire EVD-004 tool stages and EVD-005 model evidence when available.
+        """
+        ev_ctx = _maybe_build_evidence_context(
+            evidence_log=evidence_log,
+            evidence_callback=evidence_callback,
+            evidence_context=evidence_context,
+            request=request,
+            session_id=self.session_id,
+        )
         gate = apply_invoke_gates(
             mode=AdapterMode.LIVE,
             request=request,
@@ -397,6 +506,21 @@ class LiveAdapterSession:
             session_treatment_branch_id=self.treatment_branch_id,
         )
         if not gate.allowed:
+            # Emit deny-path tool auth evidence when tools were evaluated.
+            if ev_ctx is not None and gate.tool_decisions:
+                _emit_pre_invoke_model_evidence(ev_ctx, request)
+                denied = TrialInteractionResult(
+                    mode=AdapterMode.LIVE,
+                    status=InteractionStatus.FAILED,
+                    notes=gate.notes,
+                    audit=gate.audit,
+                )
+                return _emit_post_invoke_evidence(
+                    ev_ctx,
+                    request,
+                    gate_tool_decisions=gate.tool_decisions,
+                    result=denied,
+                )
             return TrialInteractionResult(
                 mode=AdapterMode.LIVE,
                 status=InteractionStatus.FAILED,
@@ -404,19 +528,27 @@ class LiveAdapterSession:
                 audit=gate.audit,
             )
         gate_audit = gate.audit
+        gate_tool_decisions = gate.tool_decisions
         request_branch = extract_treatment_branch_id(request)
         if request_branch:
             self.treatment_branch_id = request_branch
 
+        _emit_pre_invoke_model_evidence(ev_ctx, request)
+
         adp008_result = self._maybe_materialize_adp008_condition(request)
         if adp008_result is not None:
-            return adp008_result
+            return _emit_post_invoke_evidence(
+                ev_ctx,
+                request,
+                gate_tool_decisions=gate_tool_decisions,
+                result=adp008_result,
+            )
         if self._exact_replay_active:
             raise ExactReplayTransportError(
                 "exact replay is active; new provider calls are forbidden (ADP-006)"
             )
         if self.manifest is not None and not self.manifest.supports_live:
-            return TrialInteractionResult(
+            refused = TrialInteractionResult(
                 mode=AdapterMode.LIVE,
                 status=InteractionStatus.FAILED,
                 failure_kind=ProviderFailureKind.PROVIDER,
@@ -426,18 +558,36 @@ class LiveAdapterSession:
                 ),
                 audit=("live_invoke_refused_by_manifest",),
             )
+            return _emit_post_invoke_evidence(
+                ev_ctx,
+                request,
+                gate_tool_decisions=gate_tool_decisions,
+                result=refused,
+            )
 
         try:
             if not self.transport.is_open:
                 self.transport.open()
             raw = self.transport.invoke(request)
         except ProviderTransportError as exc:
-            return self._failed_from_transport(exc)
+            failed = self._failed_from_transport(exc)
+            return _emit_post_invoke_evidence(
+                ev_ctx,
+                request,
+                gate_tool_decisions=gate_tool_decisions,
+                result=failed,
+            )
         except OSError as exc:
             # Natural transport disconnect → ADP-008 DISCONNECT (fail closed).
-            return self._materialize_transport_adp008(
+            failed = self._materialize_transport_adp008(
                 AdapterConditionKind.DISCONNECT,
                 extra_notes=(f"network/os error: {exc}",),
+            )
+            return _emit_post_invoke_evidence(
+                ev_ctx,
+                request,
+                gate_tool_decisions=gate_tool_decisions,
+                result=failed,
             )
 
         payload = dict(raw)
@@ -455,7 +605,13 @@ class LiveAdapterSession:
             notes=(self.mode_label,),
             audit=gate_audit + ("live_invoke_ok",),
         )
-        return _enrich_interaction_with_metadata(result, payload)
+        result = _enrich_interaction_with_metadata(result, payload)
+        return _emit_post_invoke_evidence(
+            ev_ctx,
+            request,
+            gate_tool_decisions=gate_tool_decisions,
+            result=result,
+        )
 
     def _materialize_transport_adp008(
         self,
@@ -739,17 +895,45 @@ class SimulatedAdapterSession:
         request: Mapping[str, Any] | None = None,
         *,
         script_key: str,
+        evidence_log: EvidenceLog | None = None,
+        evidence_callback: EvidenceCallback | None = None,
+        evidence_context: AdapterEvidenceContext | None = None,
     ) -> TrialInteractionResult:
-        """Resolve a scripted simulated response; never open transport or fixtures."""
+        """Resolve a scripted simulated response; never open transport or fixtures.
+
+        Optional evidence sinks wire EVD-004/005 when present (same contract as live).
+        """
+        req = request or {}
+        ev_ctx = _maybe_build_evidence_context(
+            evidence_log=evidence_log,
+            evidence_callback=evidence_callback,
+            evidence_context=evidence_context,
+            request=req,
+            session_id=self.session_id,
+        )
         gate_audit: tuple[str, ...] = ()
         gate = apply_invoke_gates(
             mode=AdapterMode.SIMULATED,
-            request=request or {},
+            request=req,
             alias_probe=self.alias_probe,
             tool_auth=self.tool_auth,
             session_treatment_branch_id=self.treatment_branch_id,
         )
         if not gate.allowed:
+            if ev_ctx is not None and gate.tool_decisions:
+                _emit_pre_invoke_model_evidence(ev_ctx, req)
+                denied = TrialInteractionResult(
+                    mode=AdapterMode.SIMULATED,
+                    status=InteractionStatus.FAILED,
+                    notes=gate.notes,
+                    audit=gate.audit,
+                )
+                return _emit_post_invoke_evidence(
+                    ev_ctx,
+                    req,
+                    gate_tool_decisions=gate.tool_decisions,
+                    result=denied,
+                )
             return TrialInteractionResult(
                 mode=AdapterMode.SIMULATED,
                 status=InteractionStatus.FAILED,
@@ -757,10 +941,13 @@ class SimulatedAdapterSession:
                 audit=gate.audit,
             )
         gate_audit = gate.audit
+        gate_tool_decisions = gate.tool_decisions
         if request is not None:
             request_branch = extract_treatment_branch_id(request)
             if request_branch:
                 self.treatment_branch_id = request_branch
+
+        _emit_pre_invoke_model_evidence(ev_ctx, req)
 
         adp008_result = self._maybe_materialize_adp008_condition(request)
         if adp008_result is not None:
@@ -772,7 +959,12 @@ class SimulatedAdapterSession:
                 raise AdapterIntegrityError(
                     "ADP-008 condition path must not load fixtures (ADP-004)"
                 )
-            return adp008_result
+            return _emit_post_invoke_evidence(
+                ev_ctx,
+                req,
+                gate_tool_decisions=gate_tool_decisions,
+                result=adp008_result,
+            )
         if self._transport is not None:
             if self._transport.is_open:
                 raise AdapterIntegrityError(
@@ -808,7 +1000,7 @@ class SimulatedAdapterSession:
                 "simulated path must not open provider transport"
             )
 
-        return TrialInteractionResult(
+        result = TrialInteractionResult(
             mode=AdapterMode.SIMULATED,
             status=InteractionStatus.SUCCESS,
             payload=payload,
@@ -819,4 +1011,10 @@ class SimulatedAdapterSession:
                 "no_live_transport",
                 "no_fixture_fallback",
             ),
+        )
+        return _emit_post_invoke_evidence(
+            ev_ctx,
+            req,
+            gate_tool_decisions=gate_tool_decisions,
+            result=result,
         )

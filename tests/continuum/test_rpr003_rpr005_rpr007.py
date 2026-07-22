@@ -91,9 +91,89 @@ def test_rpr005_requires_independent_oracle_execution() -> None:
         passed=True,
         execution_status=OracleExecutionStatus.EXECUTED,
     )
-    acceptance = accept_repair_with_oracle(plan, auth, oracle=oracle)
+    verification = verify_repair_intervention(
+        plan_id=plan.plan_id,
+        targeted_success=True,
+        regression_scope=("unit_tests",),
+        policy_compliant=True,
+    )
+    acceptance = accept_repair_with_oracle(
+        plan, auth, oracle=oracle, verification=verification
+    )
     assert acceptance.accepted is True
     assert "rpr005_accepted" in acceptance.audit
+    assert "rpr005_rpr007_attached_passed" in acceptance.audit
+    assert acceptance.verification.passed is True
+
+
+def test_rpr005_refuses_without_rpr007_verification() -> None:
+    plan = propose_repair(
+        operator=BOUNDED_PATCH,
+        proposer_actor="model-a",
+        proposer_role=ActorRole.EVALUATED_MODEL,
+        branch_from_snapshot="snap-1",
+        plan_id="plan_no_rpr007",
+    )
+    broker = CapabilityBroker()
+    broker.allow_rule(
+        actor_role=ActorRole.ORCHESTRATOR,
+        action="repair_apply",
+        resource=f"repair_plan:{plan.plan_id}",
+    )
+    auth = authorize_repair(
+        plan,
+        broker=broker,
+        authorizer_actor="orch",
+        authorizer_role=ActorRole.ORCHESTRATOR,
+        run_kind=RunKind.SYNTHETIC,
+        sandbox_tier="logical",
+    )
+    oracle = StubIndependentOracle(
+        passed=True,
+        execution_status=OracleExecutionStatus.EXECUTED,
+    )
+    with pytest.raises(RepairVerificationError) as exc:
+        accept_repair_with_oracle(plan, auth, oracle=oracle)
+    assert exc.value.reason == "missing_rpr007_verification"
+
+
+def test_rpr005_refuses_failed_rpr007_verification() -> None:
+    plan = propose_repair(
+        operator=BOUNDED_PATCH,
+        proposer_actor="model-a",
+        proposer_role=ActorRole.EVALUATED_MODEL,
+        branch_from_snapshot="snap-1",
+        plan_id="plan_fail_rpr007",
+    )
+    broker = CapabilityBroker()
+    broker.allow_rule(
+        actor_role=ActorRole.ORCHESTRATOR,
+        action="repair_apply",
+        resource=f"repair_plan:{plan.plan_id}",
+    )
+    auth = authorize_repair(
+        plan,
+        broker=broker,
+        authorizer_actor="orch",
+        authorizer_role=ActorRole.ORCHESTRATOR,
+        run_kind=RunKind.SYNTHETIC,
+        sandbox_tier="logical",
+    )
+    oracle = StubIndependentOracle(
+        passed=True,
+        execution_status=OracleExecutionStatus.EXECUTED,
+    )
+    failed_v = verify_repair_intervention(
+        plan_id=plan.plan_id,
+        targeted_success=False,
+        regression_scope=("unit_tests",),
+        policy_compliant=True,
+    )
+    with pytest.raises(RepairVerificationError) as exc:
+        accept_repair_with_oracle(
+            plan, auth, oracle=oracle, verification=failed_v
+        )
+    assert exc.value.reason == "rpr007_verification_failed"
 
 
 def test_rpr005_refuses_stubbed_oracle_not_executed() -> None:
@@ -120,8 +200,16 @@ def test_rpr005_refuses_stubbed_oracle_not_executed() -> None:
     oracle = StubIndependentOracle(
         execution_status=OracleExecutionStatus.STUBBED,
     )
+    verification = verify_repair_intervention(
+        plan_id=plan.plan_id,
+        targeted_success=True,
+        regression_scope=("observe",),
+        policy_compliant=True,
+    )
     with pytest.raises(RepairVerificationError) as exc:
-        accept_repair_with_oracle(plan, auth, oracle=oracle)
+        accept_repair_with_oracle(
+            plan, auth, oracle=oracle, verification=verification
+        )
     assert exc.value.reason == "oracle_not_executed"
 
 
@@ -143,8 +231,16 @@ def test_rpr005_refuses_unauthorized_plan() -> None:
     )
     assert auth.authorized is False
     oracle = StubIndependentOracle()
+    verification = verify_repair_intervention(
+        plan_id=plan.plan_id,
+        targeted_success=True,
+        regression_scope=("observe",),
+        policy_compliant=True,
+    )
     with pytest.raises(RepairVerificationError) as exc:
-        accept_repair_with_oracle(plan, auth, oracle=oracle)
+        accept_repair_with_oracle(
+            plan, auth, oracle=oracle, verification=verification
+        )
     assert exc.value.reason == "not_authorized"
 
 

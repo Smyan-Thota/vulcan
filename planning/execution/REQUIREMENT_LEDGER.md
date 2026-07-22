@@ -32,9 +32,9 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | EVD-003 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | OTLP mapping notes developmental | — | — | — | — |
 | EVD-004 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-005 | implemented_unqualified | — | — | — | — | — | — | — |
-| EVD-006 | unimplemented | — | — | — | — | — | — | — |
+| EVD-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-007 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | CaptureGap enum | — | — | — | — |
-| EVD-008 | unimplemented | — | — | — | — | — | — | — |
+| EVD-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVD-009 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence.py | duplicate delivery semantics | — | — | — | — |
 | EVD-010 | implemented_unqualified | src/vulcan_continuum/evidence | tests/continuum/test_evidence_slice2.py | checklist completeness scoring | — | — | — | — |
 | EVD-011 | unimplemented | — | — | — | — | — | — | — |

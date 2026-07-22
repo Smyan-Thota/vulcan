@@ -1,24 +1,24 @@
 # Continuum execution status
 
-Updated: 2026-07-22T10:30:27Z
+Updated: 2026-07-22T10:48:55Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–14: prior + **ADP-009/010 invoke wiring, RPR-003/005/007, EVD-004/005**
+Wave 0–15: prior + **EVD-004/005 runtime emit, RPR-005→007 chain, EVD-006/008**
 
 ## Active slice
-Tick 14 — PASS review → RPR-003/005/007 + EVD-004/005 `implemented_unqualified`
+Tick 15 — PASS review → EVD-006/008 `implemented_unqualified` (EVD-004/005 + RPR-005 strengthen)
 
 ## Latest dual-agent result
-- vulcan-composer implementer: invoke gates, repair selection/verification, tool correlation + model evidence
-- vulcan-grok reviewer: PASS (30/30 scoped); RPR-003/005/007 + EVD-004/005 → IU; ADP-009/010 strengthen only
+- vulcan-grok implementer: runtime emit, RPR chain, sandbox observer, concurrent sequence allocator
+- vulcan-composer reviewer: PASS (26/26 scoped); EVD-006/008 → IU; not qualified
 
 ## Next recommended slices
-1. Wire EVD-004/005 emit into adapter/tool runtime
-2. Chain RPR-005 acceptance to require RPR-007 verification
-3. EVD-006 sandbox-boundary side effects; EVD-008 concurrent sequence
+1. Hook EVD-006 into isolation/sandbox runtime
+2. Unify EVD-008 across harness evidence log + capture sequences
+3. EVD-011 CoT non-requirement; EVD-012 clock uncertainty
 4. Foundry vignette corpus expansion
 5. Keep dual-agent loop
 
@@ -31,6 +31,7 @@ Tick 14 — PASS review → RPR-003/005/007 + EVD-004/005 `implemented_unqualifi
 - Simulated ≠ recorded ≠ live
 - Failover ≠ equivalent continuation
 - Alias change ≠ same treatment
+- Worker self-report ≠ boundary observation
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

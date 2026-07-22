@@ -92,7 +92,13 @@ def _check_fields(
     gaps: list[str] = []
     audit = ["evd005_completeness_check"]
 
+    # usage / provider_identifier / resolved_model_id are gap-declarable;
+    # do not treat bare None as incomplete when capture_gaps covers them.
+    gap_declarable = frozenset({"usage", "provider_identifier", "resolved_model_id"})
+
     for name in required:
+        if name in gap_declarable:
+            continue
         value = getattr(evidence, name)
         if name == "parameters":
             if value is None:
@@ -159,12 +165,16 @@ def emit_model_request_event(
     actor: str,
     evidence: ModelRequestEvidence,
     monotonic_seq: int,
+    provenance: dict[str, Any] | None = None,
 ) -> EventEnvelope:
     report = check_request_evidence(evidence)
     if not report.complete:
         raise ModelEvidenceError(
             f"incomplete model request evidence: {report.missing_fields}"
         )
+    prov = {"requirement_id": EVD005_REQUIREMENT_ID}
+    if provenance:
+        prov.update(provenance)
     return EventEnvelope.create(
         trial_id=trial_id,
         run_id=run_id,
@@ -173,7 +183,7 @@ def emit_model_request_event(
         event_type=MODEL_REQUEST_EVENT,
         wall_time=datetime.now(timezone.utc),
         monotonic_seq=monotonic_seq,
-        provenance={"requirement_id": EVD005_REQUIREMENT_ID},
+        provenance=prov,
         payload=evidence.model_dump(),
     )
 
@@ -186,12 +196,16 @@ def emit_model_response_event(
     actor: str,
     evidence: ModelResponseEvidence,
     monotonic_seq: int,
+    provenance: dict[str, Any] | None = None,
 ) -> EventEnvelope:
     report = check_response_evidence(evidence)
     if not report.complete:
         raise ModelEvidenceError(
             f"incomplete model response evidence: {report.missing_fields}"
         )
+    prov = {"requirement_id": EVD005_REQUIREMENT_ID}
+    if provenance:
+        prov.update(provenance)
     return EventEnvelope.create(
         trial_id=trial_id,
         run_id=run_id,
@@ -200,6 +214,6 @@ def emit_model_response_event(
         event_type=MODEL_RESPONSE_EVENT,
         wall_time=datetime.now(timezone.utc),
         monotonic_seq=monotonic_seq,
-        provenance={"requirement_id": EVD005_REQUIREMENT_ID},
+        provenance=prov,
         payload=evidence.model_dump(),
     )
