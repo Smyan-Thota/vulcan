@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vulcan_continuum.adapters.capability_manifest.v1",
+  "title": "Continuum Adapter Capability Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "adapter_id",
+    "adapter_version",
+    "supports_live",
+    "supports_recorded",
+    "supports_simulated",
+    "observability_coverage",
+    "cancellation",
+    "tool_semantics",
+    "identity_support",
+    "model_version_visibility",
+    "known_gaps"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vulcan_continuum.adapter_capability_manifest.v1"
+    },
+    "adapter_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "supports_live": {
+      "type": "boolean"
+    },
+    "supports_recorded": {
+      "type": "boolean"
+    },
+    "supports_simulated": {
+      "type": "boolean"
+    },
+    "observability_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_request_response",
+        "usage_and_timing",
+        "tool_calls",
+        "streaming_partials",
+        "capture_gaps_declared"
+      ],
+      "properties": {
+        "provider_request_response": { "type": "boolean" },
+        "usage_and_timing": { "type": "boolean" },
+        "tool_calls": { "type": "boolean" },
+        "streaming_partials": { "type": "boolean" },
+        "capture_gaps_declared": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "cancellation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "semantics"],
+      "properties": {
+        "supported": { "type": "boolean" },
+        "semantics": { "type": "string", "minLength": 1 },
+        "best_effort": { "type": "boolean" }
+      }
+    },
+    "tool_semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "visibility"],
+      "properties": {
+        "supported": { "type": "boolean" },
+        "visibility": {
+          "type": "string",
+          "enum": ["none", "names_only", "args_and_results", "partial", "full"]
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "identity_support": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workload_identity", "remote_execution_identity"],
+      "properties": {
+        "workload_identity": { "type": "boolean" },
+        "remote_execution_identity": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "model_version_visibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested_model_recorded", "resolved_model_visible", "alias_probe_required"],
+      "properties": {
+        "requested_model_recorded": { "type": "boolean" },
+        "resolved_model_visible": { "type": "boolean" },
+        "alias_probe_required": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "known_gaps": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 0
+    },
+    "conformance_level": {
+      "type": "string",
+      "enum": [
+        "shape_only",
+        "recorded_contract",
+        "sandbox_live",
+        "provider_live",
+        "production_observed"
+      ]
+    }
+  }
+}

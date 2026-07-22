@@ -1,0 +1,47 @@
+{
+  "schema": "vulcan_continuum.adapter_capability_manifest.v1",
+  "adapter_id": "grok_supervisor",
+  "adapter_version": "0.1.0-continuum",
+  "display_name": "Grok Supervisor (Continuum stub)",
+  "supports_live": false,
+  "supports_recorded": true,
+  "supports_simulated": true,
+  "observability_coverage": {
+    "provider_request_response": true,
+    "usage_and_timing": false,
+    "tool_calls": true,
+    "streaming_partials": false,
+    "capture_gaps_declared": true,
+    "notes": "Recorded/mock path only; live provider transport not wired in this wave."
+  },
+  "cancellation": {
+    "supported": false,
+    "semantics": "Cancellation is not available on the recorded/mock supervisor path; live cancel remains a known gap.",
+    "best_effort": false
+  },
+  "tool_semantics": {
+    "supported": true,
+    "visibility": "args_and_results",
+    "notes": "Tool calls are recorded fixture shapes only; not live xAI function-calling."
+  },
+  "identity_support": {
+    "workload_identity": false,
+    "remote_execution_identity": false,
+    "notes": "No remote workload identity on mock/recorded supervisor path."
+  },
+  "model_version_visibility": {
+    "requested_model_recorded": true,
+    "resolved_model_visible": false,
+    "alias_probe_required": true,
+    "notes": "Resolved provider model identity is not visible in recorded fixtures."
+  },
+  "known_gaps": [
+    "live_blocked: no live xAI/Grok transport in Continuum wave-0 adapter stub",
+    "live_blocked: credentials must remain in outer secret broker; adapter must not print secret env values",
+    "streaming_partials not captured on recorded path",
+    "usage_and_timing metadata absent from fixtures",
+    "cancellation unsupported until live adapter qualification",
+    "resolved model identity and alias drift probes not implemented"
+  ],
+  "conformance_level": "recorded_contract"
+}

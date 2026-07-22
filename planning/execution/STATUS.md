@@ -1,23 +1,40 @@
-# STATUS
+# Continuum execution status
 
-Heartbeat (UTC): 2026-07-22T09:01:25Z  
-Branch: `feature/vulcan-continuum-wave0`  
-Current wave: **Wave 5 — Replay + counterfactual stubs**  
-Loop: 15m armed
+Updated: 2026-07-22T09:15:38Z
 
-## Completed this tick
+## Branch
+`feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
-- ExactReplayEngine fail-closed; SemanticReplay frozen mode; CounterfactualPair registry-required uplift
-- events= leakage sanitize deepened; provider_callback raises in exact mode
-- Dual-agent: composer implement → grok FAIL → remediations → green
-- IDs: RPL-001/002/003/009, RPR-006, DGN-006 residual closed → implemented_unqualified
+## Current phase
+Wave 0–9 slices: measurement + evidence + runtime + foundry + diagnosis + repair + replay/counterfactual + **adapters/claim bridge**
 
-## Next actions
+## Active slice
+Adapters ADP-001..006 + CLM-010 claim bridge — PASS review → `implemented_unqualified`
 
-1. Adapter capability manifest (ADP-001..005) for Continuum — no silent live→recorded fallback
-2. Claim registry UI/report bridge that forbids legacy PASS as Continuum claim
-3. Alternate: grok implement / composer review
+## Latest dual-agent result
+- vulcan-grok implementer: adapters + claim bridge
+- vulcan-composer reviewer: PASS (20/20); ADP-001..006 → implemented_unqualified; not qualified
+- Focus anti-patterns all fail-closed
+
+## Next recommended slices
+1. Wire adapters into ContinuumTrialHarness + ExactReplayEngine
+2. SimulatedAdapterSession + registry enforcement
+3. Deeper RPR/EVD qualification gates
+4. More claim/report surfaces so legacy PASS never equals Continuum claim
+5. Keep dual-agent loop
+
+## Truthfulness invariants (do not regress)
+- No silent live→recorded fallback
+- No fabricated exact replay
+- No label leakage into repair prompts
+- No self-authorization of COI exemptions
+- No population mixing in uplift
+- Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers
+- B-001: use `cursor-grok-4.5-medium` (not bare grok-4.5)
+- B-002: named project agents via model pin + role prompt
+- Live provider keys still absent
 
-B-001/B-002 open.
+## Loop
+15m continuum ticks continue from this STATUS.md

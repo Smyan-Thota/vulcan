@@ -32,6 +32,9 @@ packages = ["src/repair_harness", "src/vulcan_continuum"]
 "src/vulcan_continuum/data/metric_catalog.yaml" = "vulcan_continuum/data/metric_catalog.yaml"
 "src/vulcan_continuum/data/metric_catalog.md" = "vulcan_continuum/data/metric_catalog.md"
 "src/vulcan_continuum/evidence/otlp_mapping.md" = "vulcan_continuum/evidence/otlp_mapping.md"
+"src/vulcan_continuum/adapters/manifests/capability_manifest.schema.json" = "vulcan_continuum/adapters/manifests/capability_manifest.schema.json"
+"src/vulcan_continuum/adapters/manifests/grok_supervisor.json" = "vulcan_continuum/adapters/manifests/grok_supervisor.json"
+"src/vulcan_continuum/adapters/manifests/composer_worker.json" = "vulcan_continuum/adapters/manifests/composer_worker.json"
 
 [tool.hatch.build.targets.sdist]
 include = [

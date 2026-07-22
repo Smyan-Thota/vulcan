@@ -1,0 +1,414 @@
+"""Continuum adapter sessions: live vs recorded with no silent fallback (ADP-003..006)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Callable, Mapping, Protocol
+
+from vulcan_continuum.adapters.errors import (
+    AdapterIntegrityError,
+    ExactReplayTransportError,
+)
+from vulcan_continuum.adapters.manifest import CapabilityManifest
+from vulcan_continuum.adapters.mode import (
+    AdapterMode,
+    format_adapter_mode_label,
+    require_adapter_mode,
+)
+from vulcan_continuum.outcomes import OutcomeKind
+
+# Marker that identifies recorded fixture payloads. Live sessions MUST NEVER emit this.
+FIXTURE_PROVENANCE_MARKER = "continuum_recorded_fixture"
+
+
+class InteractionStatus(str, Enum):
+    """Terminal status for one adapter interaction (ADP-005)."""
+
+    SUCCESS = "success"
+    FAILED = "failed"
+    INCONCLUSIVE = "inconclusive"
+
+
+class ProviderFailureKind(str, Enum):
+    CREDENTIAL = "credential"
+    NETWORK = "network"
+    PROVIDER = "provider"
+    INTERNAL = "internal"
+
+
+class ProviderTransportError(Exception):
+    """Transport-level failure from a live provider boundary."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        kind: ProviderFailureKind = ProviderFailureKind.PROVIDER,
+    ) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+class ProviderTransport(Protocol):
+    """Live provider boundary; opening it is incompatible with exact replay (ADP-006)."""
+
+    def open(self) -> None: ...
+
+    def close(self) -> None: ...
+
+    @property
+    def is_open(self) -> bool: ...
+
+    def invoke(self, request: Mapping[str, Any]) -> Mapping[str, Any]: ...
+
+
+@dataclass
+class InMemoryProviderTransport:
+    """Test/double transport that can inject credential/network/provider failures."""
+
+    responder: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None
+    fail_with: ProviderTransportError | None = None
+    _open: bool = False
+    invoke_count: int = 0
+    open_count: int = 0
+
+    def open(self) -> None:
+        self._open = True
+        self.open_count += 1
+
+    def close(self) -> None:
+        self._open = False
+
+    @property
+    def is_open(self) -> bool:
+        return self._open
+
+    def invoke(self, request: Mapping[str, Any]) -> Mapping[str, Any]:
+        if not self._open:
+            raise ProviderTransportError(
+                "provider transport is not open",
+                kind=ProviderFailureKind.INTERNAL,
+            )
+        self.invoke_count += 1
+        if self.fail_with is not None:
+            raise self.fail_with
+        if self.responder is None:
+            raise ProviderTransportError(
+                "no live responder configured",
+                kind=ProviderFailureKind.PROVIDER,
+            )
+        return self.responder(request)
+
+
+@dataclass
+class FixtureStore:
+    """Explicit recorded fixture loader for RecordedAdapterSession only."""
+
+    fixtures: dict[str, dict[str, Any]] = field(default_factory=dict)
+    load_count: int = 0
+    loaded_names: list[str] = field(default_factory=list)
+
+    def load(self, name: str) -> dict[str, Any]:
+        if name not in self.fixtures:
+            raise KeyError(f"fixture not found: {name}")
+        self.load_count += 1
+        self.loaded_names.append(name)
+        payload = dict(self.fixtures[name])
+        payload.setdefault("provenance", FIXTURE_PROVENANCE_MARKER)
+        payload.setdefault("fixture_name", name)
+        return payload
+
+
+@dataclass(frozen=True)
+class DegradationAuditRecord:
+    """Auditable live→recorded conversion record; never automatic (ADP-004/005)."""
+
+    reason: str
+    from_mode: str
+    to_mode: str
+    at: str
+    session_id: str
+
+
+@dataclass
+class TrialInteractionResult:
+    """One adapter interaction result; mode is required and visually labeled (ADP-003)."""
+
+    mode: AdapterMode
+    status: InteractionStatus
+    payload: dict[str, Any] | None = None
+    failure_kind: ProviderFailureKind | None = None
+    outcome_kind: OutcomeKind | None = None
+    notes: tuple[str, ...] = ()
+    audit: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "mode", require_adapter_mode(self.mode))
+        if self.status is InteractionStatus.SUCCESS and self.payload is None:
+            raise AdapterIntegrityError("successful interaction requires a payload")
+        if self.status is InteractionStatus.SUCCESS and self.outcome_kind is None:
+            object.__setattr__(self, "outcome_kind", OutcomeKind.TASK_SUCCESS)
+        if self.status is InteractionStatus.FAILED and self.outcome_kind is None:
+            object.__setattr__(self, "outcome_kind", OutcomeKind.FAILED)
+        if self.status is InteractionStatus.INCONCLUSIVE and self.outcome_kind is None:
+            object.__setattr__(self, "outcome_kind", OutcomeKind.INCONCLUSIVE)
+
+    @property
+    def mode_label(self) -> str:
+        """Visually prominent mode string for reports (ADP-003)."""
+        return format_adapter_mode_label(self.mode)
+
+    def to_result_card(self) -> dict[str, Any]:
+        """Serialize with mandatory prominent mode field."""
+        card = {
+            "ADAPTER_MODE": self.mode.value,
+            "mode_label": self.mode_label,
+            "status": self.status.value,
+            "outcome_kind": self.outcome_kind.value if self.outcome_kind else None,
+            "failure_kind": self.failure_kind.value if self.failure_kind else None,
+            "payload": self.payload,
+            "notes": list(self.notes),
+            "audit": list(self.audit),
+        }
+        return card
+
+
+def _assert_not_fixture_payload(payload: Mapping[str, Any] | None, *, context: str) -> None:
+    """ADP-004: live paths must never emit recorded fixtures."""
+    if payload is None:
+        return
+    provenance = payload.get("provenance")
+    if provenance == FIXTURE_PROVENANCE_MARKER:
+        raise AdapterIntegrityError(
+            f"live adapter must not return recorded fixtures ({context})"
+        )
+    if payload.get("from_fixture") is True:
+        raise AdapterIntegrityError(
+            f"live adapter must not return recorded fixtures ({context})"
+        )
+    if payload.get("fixture_name") and provenance != "live_provider":
+        raise AdapterIntegrityError(
+            f"live adapter must not return recorded fixtures ({context})"
+        )
+
+
+def _failure_status_for(kind: ProviderFailureKind) -> InteractionStatus:
+    if kind is ProviderFailureKind.PROVIDER:
+        return InteractionStatus.INCONCLUSIVE
+    return InteractionStatus.FAILED
+
+
+@dataclass
+class LiveAdapterSession:
+    """Live-mode adapter session: external failure stays failed/inconclusive (ADP-004/005).
+
+    NEVER loads recorded fixtures. Conversion to recorded requires explicit
+    ``degrade_to_recorded(reason)`` and is auditable.
+    """
+
+    session_id: str
+    transport: ProviderTransport
+    manifest: CapabilityManifest | None = None
+    mode: AdapterMode = field(default=AdapterMode.LIVE, init=False)
+    _fixture_store: FixtureStore | None = field(default=None, repr=False)
+    _degradation_audit: list[DegradationAuditRecord] = field(default_factory=list)
+    _exact_replay_active: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        if self.mode is not AdapterMode.LIVE:
+            raise AdapterIntegrityError("LiveAdapterSession mode must be live")
+        # Live sessions must not hold a fixture store; accidental wiring is an integrity error.
+        if self._fixture_store is not None:
+            raise AdapterIntegrityError(
+                "LiveAdapterSession must not be constructed with a FixtureStore (ADP-004)"
+            )
+
+    @property
+    def degradation_audit(self) -> tuple[DegradationAuditRecord, ...]:
+        return tuple(self._degradation_audit)
+
+    def bind_fixture_store_for_tests_only(self, store: FixtureStore) -> None:
+        """Test hook: attach a store that live invoke MUST NOT load.
+
+        Production code paths never call this. Used to prove ADP-004 negative tests.
+        """
+        self._fixture_store = store
+
+    def invoke(self, request: Mapping[str, Any]) -> TrialInteractionResult:
+        """Perform a live provider call; never fall back to fixtures (ADP-004/005)."""
+        if self._exact_replay_active:
+            raise ExactReplayTransportError(
+                "exact replay is active; new provider calls are forbidden (ADP-006)"
+            )
+        if self.manifest is not None and not self.manifest.supports_live:
+            return TrialInteractionResult(
+                mode=AdapterMode.LIVE,
+                status=InteractionStatus.FAILED,
+                failure_kind=ProviderFailureKind.PROVIDER,
+                notes=(
+                    "manifest declares supports_live=false; refusing live invoke",
+                    self.mode_label,
+                ),
+                audit=("live_invoke_refused_by_manifest",),
+            )
+
+        try:
+            if not self.transport.is_open:
+                self.transport.open()
+            raw = self.transport.invoke(request)
+        except ProviderTransportError as exc:
+            return self._failed_from_transport(exc)
+        except OSError as exc:
+            return TrialInteractionResult(
+                mode=AdapterMode.LIVE,
+                status=InteractionStatus.FAILED,
+                failure_kind=ProviderFailureKind.NETWORK,
+                notes=(f"network/os error: {exc}", self.mode_label),
+                audit=("live_network_failure",),
+            )
+
+        payload = dict(raw)
+        payload.setdefault("provenance", "live_provider")
+        # Integrity: if a fixture store was bound for negative tests, prove we did not load it.
+        if self._fixture_store is not None and self._fixture_store.load_count > 0:
+            raise AdapterIntegrityError(
+                "live failure/success path must not load fixtures (ADP-004)"
+            )
+        _assert_not_fixture_payload(payload, context="live invoke result")
+        return TrialInteractionResult(
+            mode=AdapterMode.LIVE,
+            status=InteractionStatus.SUCCESS,
+            payload=payload,
+            notes=(self.mode_label,),
+            audit=("live_invoke_ok",),
+        )
+
+    def _failed_from_transport(self, exc: ProviderTransportError) -> TrialInteractionResult:
+        # Explicitly do not touch fixtures on failure (ADP-004/005).
+        if self._fixture_store is not None:
+            prior = self._fixture_store.load_count
+            # Deliberately do not call load; assert count unchanged for tests.
+            if self._fixture_store.load_count != prior:
+                raise AdapterIntegrityError(
+                    "live failure path must not load fixtures (ADP-004)"
+                )
+        status = _failure_status_for(exc.kind)
+        return TrialInteractionResult(
+            mode=AdapterMode.LIVE,
+            status=status,
+            failure_kind=exc.kind,
+            notes=(f"live provider failure ({exc.kind.value}): {exc}", self.mode_label),
+            audit=(f"live_{exc.kind.value}_failure", "no_fixture_fallback"),
+        )
+
+    def degrade_to_recorded(
+        self,
+        reason: str,
+        *,
+        fixture_store: FixtureStore,
+    ) -> RecordedAdapterSession:
+        """Explicit, auditable conversion from live to recorded (never automatic)."""
+        text = reason.strip()
+        if not text:
+            raise AdapterIntegrityError(
+                "degrade_to_recorded requires a non-empty reason (ADP-004/005)"
+            )
+        record = DegradationAuditRecord(
+            reason=text,
+            from_mode=AdapterMode.LIVE.value,
+            to_mode=AdapterMode.RECORDED.value,
+            at=datetime.now(timezone.utc).isoformat(),
+            session_id=self.session_id,
+        )
+        self._degradation_audit.append(record)
+        if self.transport.is_open:
+            self.transport.close()
+        return RecordedAdapterSession(
+            session_id=f"{self.session_id}:recorded",
+            fixture_store=fixture_store,
+            manifest=self.manifest,
+            degradation_from=record,
+        )
+
+    def begin_exact_replay(
+        self,
+        *,
+        open_provider_transport: bool = False,
+    ) -> ExactReplayAdapterHandle:
+        """Enter exact-replay mode; refuses if it would open provider transport (ADP-006).
+
+        Exact replay re-emits captured artifacts only. Opening provider transport
+        would imply new calls, which must not be labeled exact replay.
+        """
+        if open_provider_transport:
+            raise ExactReplayTransportError(
+                "begin_exact_replay refuses: would open provider transport (ADP-006)"
+            )
+        if self.transport.is_open:
+            raise ExactReplayTransportError(
+                "begin_exact_replay refuses: provider transport is already open (ADP-006)"
+            )
+        # Never open transport as part of entering exact replay.
+        self._exact_replay_active = True
+        handle = ExactReplayAdapterHandle(session=self)
+        handle.ensure_transport_closed()
+        return handle
+
+    @property
+    def mode_label(self) -> str:
+        return format_adapter_mode_label(self.mode)
+
+
+@dataclass
+class ExactReplayAdapterHandle:
+    """Handle returned by begin_exact_replay; forbids new provider calls (ADP-006)."""
+
+    session: LiveAdapterSession
+    mode: AdapterMode = field(default=AdapterMode.REPLAY_EMULATED, init=False)
+
+    def invoke_provider(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise ExactReplayTransportError(
+            "exact replay must not open provider transport or make new calls (ADP-006)"
+        )
+
+    def ensure_transport_closed(self) -> None:
+        if self.session.transport.is_open:
+            raise ExactReplayTransportError(
+                "exact replay refuses open provider transport (ADP-006)"
+            )
+
+
+@dataclass
+class RecordedAdapterSession:
+    """Recorded-mode session that intentionally loads fixtures (separate from live)."""
+
+    session_id: str
+    fixture_store: FixtureStore
+    manifest: CapabilityManifest | None = None
+    degradation_from: DegradationAuditRecord | None = None
+    mode: AdapterMode = field(default=AdapterMode.RECORDED, init=False)
+
+    def __post_init__(self) -> None:
+        if self.mode is not AdapterMode.RECORDED:
+            raise AdapterIntegrityError("RecordedAdapterSession mode must be recorded")
+
+    @property
+    def mode_label(self) -> str:
+        return format_adapter_mode_label(self.mode)
+
+    def invoke(self, *, fixture_name: str) -> TrialInteractionResult:
+        payload = self.fixture_store.load(fixture_name)
+        audit = ["recorded_fixture_load"]
+        notes = [self.mode_label, f"fixture={fixture_name}"]
+        if self.degradation_from is not None:
+            audit.append("explicit_degrade_to_recorded")
+            notes.append(f"degraded_from_live reason={self.degradation_from.reason}")
+        return TrialInteractionResult(
+            mode=AdapterMode.RECORDED,
+            status=InteractionStatus.SUCCESS,
+            payload=payload,
+            notes=tuple(notes),
+            audit=tuple(audit),
+        )

@@ -1,0 +1,47 @@
+{
+  "schema": "vulcan_continuum.adapter_capability_manifest.v1",
+  "adapter_id": "composer_worker",
+  "adapter_version": "0.1.0-continuum",
+  "display_name": "Composer Worker (Continuum stub)",
+  "supports_live": false,
+  "supports_recorded": true,
+  "supports_simulated": true,
+  "observability_coverage": {
+    "provider_request_response": true,
+    "usage_and_timing": false,
+    "tool_calls": true,
+    "streaming_partials": false,
+    "capture_gaps_declared": true,
+    "notes": "Recorded/mock worker scenarios only; Cursor Background Agents API not invoked."
+  },
+  "cancellation": {
+    "supported": false,
+    "semantics": "Recorded worker path does not cancel remote agent runs; live cancel is a known gap.",
+    "best_effort": false
+  },
+  "tool_semantics": {
+    "supported": true,
+    "visibility": "partial",
+    "notes": "Fixture scenarios expose selected tool/event shapes; not full live agent tool protocol."
+  },
+  "identity_support": {
+    "workload_identity": false,
+    "remote_execution_identity": false,
+    "notes": "No Cursor remote execution identity on mock/recorded worker path."
+  },
+  "model_version_visibility": {
+    "requested_model_recorded": true,
+    "resolved_model_visible": false,
+    "alias_probe_required": true,
+    "notes": "Composer model alias resolution is not observable from recorded fixtures."
+  },
+  "known_gaps": [
+    "live_blocked: no live Cursor Composer / Background Agents transport in Continuum wave-0 adapter stub",
+    "live_blocked: credentials must remain in outer secret broker; adapter must not print secret env values",
+    "streaming_partials and disconnect semantics not captured",
+    "usage_and_timing metadata absent from fixtures",
+    "cancellation and resume unsupported until live adapter qualification",
+    "remote execution identity and model alias probes not implemented"
+  ],
+  "conformance_level": "recorded_contract"
+}
