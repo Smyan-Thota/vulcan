@@ -15,6 +15,7 @@ from vulcan_continuum.repair.counterfactual import (
     CounterfactualPairRegistry,
     RepairOutcomeClaim,
     accept_repair_outcome,
+    begin_counterfactual_comparison,
 )
 from vulcan_continuum.repair.intervention_switch import (
     RPR011_REQUIREMENT_ID,
@@ -137,6 +138,7 @@ __all__ = [
     "StrategySwitchKind",
     "ValidationRecord",
     "accept_repair_outcome",
+    "begin_counterfactual_comparison",
     "BOUNDED_PATCH",
     "NEVER_AUTO_APPLY_CLASSES",
     "NEVER_AUTO_APPLY_REPAIRABILITY",

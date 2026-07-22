@@ -67,10 +67,10 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ISO-014 | implemented_unqualified | — | — | — | — | — | — | — |
 | POL-001 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | evaluated model cannot self-auth | — | — | — | — |
 | POL-002 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | default-deny broker stub | — | — | — | — |
-| POL-003 | unimplemented | — | — | — | — | — | — | — |
-| POL-004 | unimplemented | — | — | — | — | — | — | — |
+| POL-003 | implemented_unqualified | — | — | — | — | — | — | — |
+| POL-004 | implemented_unqualified | — | — | — | — | — | — | — |
 | POL-005 | implemented_unqualified | src/vulcan_continuum/runtime | tests/continuum/test_runtime_wave2_slice1.py | immutable PolicyReceipt | — | — | — | — |
-| POL-006 | unimplemented | — | — | — | — | — | — | — |
+| POL-006 | implemented_unqualified | — | — | — | — | — | — | — |
 | POL-007 | unimplemented | — | — | — | — | — | — | — |
 | POL-008 | unimplemented | — | — | — | — | — | — | — |
 | POL-009 | unimplemented | — | — | — | — | — | — | — |
@@ -90,10 +90,10 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ADP-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-012 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | FailureOntology six dimensions | — | — | — | — |
-| DGN-002 | unimplemented | — | — | — | — | — | — | — |
-| DGN-003 | unimplemented | — | — | — | — | — | — | — |
+| DGN-002 | implemented_unqualified | — | — | — | — | — | — | — |
+| DGN-003 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-004 | implemented_unqualified | src/vulcan_continuum | tests/continuum | DetectorResult contract + baseline | — | — | — | — |
-| DGN-005 | unimplemented | — | — | — | — | — | — | — |
+| DGN-005 | implemented_unqualified | — | — | — | — | — | — | — |
 | DGN-006 | implemented_unqualified | src/vulcan_continuum | tests/continuum | mechanical label-leakage exclusion | — | — | — | — |
 | DGN-007 | unimplemented | — | — | — | — | — | — | — |
 | DGN-008 | unimplemented | — | — | — | — | — | — | — |
@@ -119,12 +119,12 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | RPL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | fail if captured inputs absent | — | — | — | — |
 | RPL-003 | implemented_unqualified | src/vulcan_continuum | tests/continuum | SemanticReplay frozen nondeterministic | — | — | — | — |
 | RPL-004 | implemented_unqualified | — | — | — | — | — | — | — |
-| RPL-005 | unimplemented | — | — | — | — | — | — | — |
-| RPL-006 | unimplemented | — | — | — | — | — | — | — |
-| RPL-007 | unimplemented | — | — | — | — | — | — | — |
+| RPL-005 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPL-006 | implemented_unqualified | — | — | — | — | — | — | — |
+| RPL-007 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-008 | implemented_unqualified | — | — | — | — | — | — | — |
 | RPL-009 | implemented_unqualified | src/vulcan_continuum | tests/continuum | empty/truncated → EvidenceInvalid | — | — | — | — |
-| RPL-010 | unimplemented | — | — | — | — | — | — | — |
+| RPL-010 | implemented_unqualified | — | — | — | — | — | — | — |
 | EVL-001 | unimplemented | — | — | — | — | — | — | — |
 | EVL-002 | implemented_unqualified | src/vulcan_continuum | tests/continuum | five population classes + prevalence | — | — | — | — |
 | EVL-003 | unimplemented | — | — | — | — | — | — | — |

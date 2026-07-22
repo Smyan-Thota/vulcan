@@ -1,4 +1,4 @@
-"""Paired no-repair control stub tests (RPR-006 start)."""
+"""Paired no-repair control stub tests (RPR-006 start; RPL-005/010 gates for uplift)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,33 @@ from vulcan_continuum.repair import (
     RepairOutcomeClaim,
     accept_repair_outcome,
 )
+from vulcan_continuum.replay import (
+    ContaminationError,
+    TreatmentArm,
+    TreatmentAssignmentError,
+    TreatmentAssignmentGate,
+    assign_treatment,
+    create_contamination_scan,
+    identify_contamination_from_shared_state,
+)
+
+
+def _clean_scan(comparison_id: str = "cmp-rpr006"):
+    return create_contamination_scan(
+        comparison_id,
+        findings=identify_contamination_from_shared_state(),
+    )
+
+
+def _assigned_gate() -> TreatmentAssignmentGate:
+    gate = TreatmentAssignmentGate(unit_id="unit-rpr006")
+    assign_treatment(
+        gate,
+        assignment_id="assign-rpr006",
+        trial_id="trial-treat",
+        arm=TreatmentArm.TREATMENT,
+    )
+    return gate
 
 
 def test_counterfactual_pair_links_plan_to_control_trial() -> None:
@@ -63,7 +90,15 @@ def test_uplift_claim_requires_registered_control_match() -> None:
         claims_uplift=True,
         control_id="trial_no_repair_42",
     )
-    assert accept_repair_outcome(good, registry=registry).control_id == "trial_no_repair_42"
+    assert (
+        accept_repair_outcome(
+            good,
+            registry=registry,
+            assignment_gate=_assigned_gate(),
+            contamination_scan=_clean_scan(),
+        ).control_id
+        == "trial_no_repair_42"
+    )
 
     bad = RepairOutcomeClaim(
         treatment_plan_id="plan_patch_42",
@@ -72,7 +107,12 @@ def test_uplift_claim_requires_registered_control_match() -> None:
         control_id="trial_wrong_control",
     )
     with pytest.raises(CounterfactualPairError) as exc:
-        accept_repair_outcome(bad, registry=registry)
+        accept_repair_outcome(
+            bad,
+            registry=registry,
+            assignment_gate=_assigned_gate(),
+            contamination_scan=_clean_scan(),
+        )
     assert exc.value.reason == "control_mismatch"
 
 
@@ -109,5 +149,38 @@ def test_uplift_claim_rejects_unregistered_plan() -> None:
         control_id="trial_no_repair_42",
     )
     with pytest.raises(CounterfactualPairError) as exc:
-        accept_repair_outcome(claim, registry=registry)
+        accept_repair_outcome(
+            claim,
+            registry=registry,
+            assignment_gate=_assigned_gate(),
+            contamination_scan=_clean_scan(),
+        )
     assert exc.value.reason == "unregistered_pair"
+
+
+def test_uplift_claim_requires_assignment_and_contamination() -> None:
+    registry = CounterfactualPairRegistry()
+    registry.register(
+        CounterfactualPair(
+            treatment_plan_id="plan_patch_42",
+            control_trial_id="trial_no_repair_42",
+        )
+    )
+    claim = RepairOutcomeClaim(
+        treatment_plan_id="plan_patch_42",
+        repair_success=True,
+        claims_uplift=True,
+        control_id="trial_no_repair_42",
+    )
+    with pytest.raises(TreatmentAssignmentError, match="RPL-005"):
+        accept_repair_outcome(
+            claim,
+            registry=registry,
+            contamination_scan=_clean_scan(),
+        )
+    with pytest.raises(ContaminationError, match="RPL-010"):
+        accept_repair_outcome(
+            claim,
+            registry=registry,
+            assignment_gate=_assigned_gate(),
+        )

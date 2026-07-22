@@ -1,8 +1,19 @@
-"""Paired no-repair control stub for causal repair claims (RPR-006 start)."""
+"""Paired no-repair control stub for causal repair claims (RPR-006, RPL-005/010)."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, model_validator
+
+from vulcan_continuum.replay.contamination import (
+    ContaminationScan,
+    refuse_contaminated_comparison,
+)
+from vulcan_continuum.replay.treatment_assignment import (
+    TreatmentAssignmentGate,
+    require_assignment_before_outcomes,
+)
 
 
 class CounterfactualPairError(ValueError):
@@ -63,8 +74,15 @@ def accept_repair_outcome(
     claim: RepairOutcomeClaim,
     *,
     registry: CounterfactualPairRegistry | None = None,
+    assignment_gate: TreatmentAssignmentGate | None = None,
+    contamination_scan: ContaminationScan | None = None,
 ) -> RepairOutcomeClaim:
-    """Accept a repair outcome; reject uplift claims without a registered control (RPR-006)."""
+    """Accept a repair outcome; reject uplift claims without a registered control (RPR-006).
+
+    When ``claims_uplift`` is true, also enforce:
+    - RPL-005: treatment assignment before outcomes (via ``assignment_gate``)
+    - RPL-010: contamination scan must clear shared cache/memory/provider/evaluator
+    """
     if claim.claims_uplift and not (claim.control_id and claim.control_id.strip()):
         raise CounterfactualPairError(
             "repair uplift claims require control_id linking to a registered "
@@ -88,4 +106,25 @@ def accept_repair_outcome(
                 "control_id does not match registered no-repair control trial",
                 reason="control_mismatch",
             )
+        # RPL-005: assignment must precede outcome observation for uplift paths.
+        require_assignment_before_outcomes(assignment_gate)
+        # RPL-010: contamination must be identified and cleared before comparison.
+        refuse_contaminated_comparison(contamination_scan)
     return claim
+
+
+def begin_counterfactual_comparison(
+    *,
+    comparison_id: str,
+    assignment_gate: TreatmentAssignmentGate,
+    contamination_scan: ContaminationScan,
+) -> dict[str, Any]:
+    """Gate a counterfactual comparison on RPL-005 assignment and RPL-010 scan."""
+    assignment_payload = require_assignment_before_outcomes(assignment_gate)
+    contamination_payload = refuse_contaminated_comparison(contamination_scan)
+    return {
+        "comparison_id": comparison_id,
+        "assignment": assignment_payload,
+        "contamination": contamination_payload,
+        "requirement_ids": ("RPL-005", "RPL-010"),
+    }

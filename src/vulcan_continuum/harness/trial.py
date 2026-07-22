@@ -63,6 +63,7 @@ from vulcan_continuum.runtime.capability_broker import (
 from vulcan_continuum.runtime.isolation import (
     IsolationRegistrationError,
     IsolationTier,
+    MaliciousWorkloadClass,
     RunIsolationRegistration,
     TaskRiskProfile,
     register_run_isolation,
@@ -797,13 +798,17 @@ class ContinuumTrialHarness:
         bundle_dir: Path | str,
         risk_profile: TaskRiskProfile,
         isolation_tier: IsolationTier | None,
+        workload_class: MaliciousWorkloadClass | str = MaliciousWorkloadClass.BENIGN,
         kill_switch: KillSwitch | None = None,
         capability_broker: CapabilityBroker | None = None,
         network_mediator: NetworkDefaultDeny | None = None,
         cancellation_bound_ms: int = 100,
         require_registry: bool = True,
     ) -> ContinuumTrialHarness:
-        """Register trial intent, isolation tier, and evidence log before execution."""
+        """Register trial intent, isolation tier, and evidence log before execution.
+
+        ISO-014: malicious workload_class values require cyber_range isolation.
+        """
         if not run_id.strip():
             raise TrialHarnessError("run_id is required")
         if intent.run_kind is None:
@@ -820,6 +825,7 @@ class ContinuumTrialHarness:
                 trial_id=intent.trial_id,
                 risk_profile=risk_profile,
                 isolation_tier=isolation_tier,
+                workload_class=workload_class,
             )
         except IsolationRegistrationError as exc:
             raise TrialHarnessError(str(exc)) from exc
@@ -868,6 +874,7 @@ class ContinuumTrialHarness:
                 "trial_id": intent.trial_id,
                 "run_kind": intent.run_kind.value,
                 "isolation_tier": isolation.isolation_tier.value,
+                "workload_class": isolation.workload_class.value,
                 "content_hash": intent.content_hash,
             },
         )
