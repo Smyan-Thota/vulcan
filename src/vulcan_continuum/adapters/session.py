@@ -1,4 +1,4 @@
-"""Continuum adapter sessions: live vs recorded with no silent fallback (ADP-003..006)."""
+"""Continuum adapter sessions: live / recorded / simulated with no silent fallback (ADP-003..006)."""
 
 from __future__ import annotations
 
@@ -19,8 +19,11 @@ from vulcan_continuum.adapters.mode import (
 )
 from vulcan_continuum.outcomes import OutcomeKind
 
-# Marker that identifies recorded fixture payloads. Live sessions MUST NEVER emit this.
+# Marker that identifies recorded fixture payloads. Live/simulated sessions MUST NEVER emit this.
 FIXTURE_PROVENANCE_MARKER = "continuum_recorded_fixture"
+
+# Marker for simulated scripted responses. Distinct from recorded fixtures and live provider.
+SIMULATED_PROVENANCE_MARKER = "continuum_simulated_response"
 
 
 class InteractionStatus(str, Enum):
@@ -466,4 +469,136 @@ class RecordedAdapterSession:
             payload=payload,
             notes=tuple(notes),
             audit=tuple(audit),
+        )
+
+
+@dataclass
+class SimulatedResponseBank:
+    """Scripted simulated replies — never recorded fixtures, never live transport.
+
+    Distinct from ``FixtureStore``: payloads carry ``SIMULATED_PROVENANCE_MARKER``
+    and refuse fixture provenance markers (simulated ≠ recorded).
+    """
+
+    scripts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    resolve_count: int = 0
+    resolved_keys: list[str] = field(default_factory=list)
+
+    def resolve(self, key: str) -> dict[str, Any]:
+        if key not in self.scripts:
+            raise KeyError(f"simulated script not found: {key}")
+        self.resolve_count += 1
+        self.resolved_keys.append(key)
+        payload = dict(self.scripts[key])
+        provenance = payload.get("provenance")
+        if provenance == FIXTURE_PROVENANCE_MARKER or payload.get("from_fixture") is True:
+            raise AdapterIntegrityError(
+                "simulated response bank must not hold recorded fixtures "
+                "(simulated ≠ recorded)"
+            )
+        if payload.get("fixture_name") and provenance != SIMULATED_PROVENANCE_MARKER:
+            raise AdapterIntegrityError(
+                "simulated response bank must not hold recorded fixtures "
+                "(simulated ≠ recorded)"
+            )
+        payload.setdefault("provenance", SIMULATED_PROVENANCE_MARKER)
+        payload.setdefault("script_key", key)
+        return payload
+
+
+@dataclass
+class SimulatedAdapterSession:
+    """Simulated-mode session: scripted responses only (ADP-003).
+
+    NEVER opens live provider transport. NEVER loads recorded fixtures.
+    Results always carry ``ADAPTER_MODE=simulated``. Distinct from live,
+    recorded, and replay_emulated.
+    """
+
+    session_id: str
+    response_bank: SimulatedResponseBank
+    manifest: CapabilityManifest | None = None
+    mode: AdapterMode = field(default=AdapterMode.SIMULATED, init=False)
+    _transport: ProviderTransport | None = field(default=None, repr=False)
+    _fixture_store: FixtureStore | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.mode is not AdapterMode.SIMULATED:
+            raise AdapterIntegrityError("SimulatedAdapterSession mode must be simulated")
+        if self._transport is not None:
+            raise AdapterIntegrityError(
+                "SimulatedAdapterSession must not be constructed with a live "
+                "ProviderTransport (simulated ≠ live)"
+            )
+        if self._fixture_store is not None:
+            raise AdapterIntegrityError(
+                "SimulatedAdapterSession must not be constructed with a FixtureStore "
+                "(simulated ≠ recorded)"
+            )
+        if self.manifest is not None and not self.manifest.supports_simulated:
+            raise AdapterIntegrityError(
+                "SimulatedAdapterSession requires manifest.supports_simulated=true"
+            )
+
+    @property
+    def mode_label(self) -> str:
+        return format_adapter_mode_label(self.mode)
+
+    def bind_transport_for_tests_only(self, transport: ProviderTransport) -> None:
+        """Test hook: attach a transport that simulated invoke MUST NOT open."""
+        self._transport = transport
+
+    def bind_fixture_store_for_tests_only(self, store: FixtureStore) -> None:
+        """Test hook: attach a store that simulated invoke MUST NOT load."""
+        self._fixture_store = store
+
+    def invoke(
+        self,
+        request: Mapping[str, Any] | None = None,
+        *,
+        script_key: str,
+    ) -> TrialInteractionResult:
+        """Resolve a scripted simulated response; never open transport or fixtures."""
+        _ = request  # request shape reserved for future simulators; unused by bank keying
+        if self._transport is not None:
+            if self._transport.is_open:
+                raise AdapterIntegrityError(
+                    "simulated invoke refuses open provider transport (simulated ≠ live)"
+                )
+            # Deliberately never call open()/invoke() on the transport.
+            prior_open = getattr(self._transport, "open_count", 0)
+            if getattr(self._transport, "open_count", 0) != prior_open:
+                raise AdapterIntegrityError(
+                    "simulated path must not open provider transport"
+                )
+        if self._fixture_store is not None:
+            prior = self._fixture_store.load_count
+            if self._fixture_store.load_count != prior:
+                raise AdapterIntegrityError(
+                    "simulated path must not load recorded fixtures"
+                )
+
+        payload = self.response_bank.resolve(script_key)
+        _assert_not_fixture_payload(payload, context="simulated invoke result")
+        if payload.get("provenance") != SIMULATED_PROVENANCE_MARKER:
+            raise AdapterIntegrityError(
+                "simulated invoke must emit SIMULATED_PROVENANCE_MARKER "
+                "(simulated ≠ live/recorded)"
+            )
+
+        if self._fixture_store is not None and self._fixture_store.load_count > 0:
+            raise AdapterIntegrityError(
+                "simulated path must not load recorded fixtures (ADP-004 spirit)"
+            )
+        if self._transport is not None and getattr(self._transport, "open_count", 0) > 0:
+            raise AdapterIntegrityError(
+                "simulated path must not open provider transport"
+            )
+
+        return TrialInteractionResult(
+            mode=AdapterMode.SIMULATED,
+            status=InteractionStatus.SUCCESS,
+            payload=payload,
+            notes=(self.mode_label, f"script_key={script_key}"),
+            audit=("simulated_script_resolve", "no_live_transport", "no_fixture_fallback"),
         )

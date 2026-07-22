@@ -16,11 +16,12 @@ from vulcan_continuum.adapters.mode import AdapterMode
 from vulcan_continuum.adapters.session import (
     LiveAdapterSession,
     RecordedAdapterSession,
+    SimulatedAdapterSession,
     TrialInteractionResult,
 )
 from vulcan_continuum.replay.exact import CAPTURED_RESPONSE_EVENT_TYPE, ExactReplayResult
 
-AdapterSession = LiveAdapterSession | RecordedAdapterSession
+AdapterSession = LiveAdapterSession | RecordedAdapterSession | SimulatedAdapterSession
 
 __all__ = [
     "AdapterSession",
@@ -70,9 +71,16 @@ def plan_provider_failover(
     text = reason.strip()
     if not text:
         raise ProviderFailoverError("failover requires a non-empty reason (ADP-011)")
-    new_branch = f"{current_branch_id}:failover:{to_norm}:{uuid.uuid4().hex[:8]}"
+    branch = current_branch_id.strip()
+    if not branch:
+        raise ProviderFailoverError("failover requires a non-empty current_branch_id (ADP-011)")
+    new_branch = f"{branch}:failover:{to_norm}:{uuid.uuid4().hex[:8]}"
+    if new_branch == branch:
+        raise ProviderFailoverError(
+            "failover must create a distinct treatment branch (ADP-011)"
+        )
     return ProviderFailoverDecision(
-        prior_branch_id=current_branch_id,
+        prior_branch_id=branch,
         new_treatment_branch_id=new_branch,
         from_provider=from_norm,
         to_provider=to_norm,

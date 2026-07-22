@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Never
 
 from vulcan_continuum.evidence.bundle import (
     BundleManifest,
@@ -17,7 +17,9 @@ from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
 from vulcan_continuum.evidence.signing import SignatureStatus
 from vulcan_continuum.harness.adapter_bridge import (
+    ProviderFailoverDecision,
     interaction_to_trial_result_card,
+    plan_provider_failover,
     replay_result_to_trial_cards,
 )
 from vulcan_continuum.outcomes import OutcomeKind
@@ -50,11 +52,14 @@ from vulcan_continuum.runtime.network import (
 )
 from vulcan_continuum.trial_intent import TrialIdRegistry, TrialIntent, TrialRegistrationError
 
+from vulcan_continuum.adapters.errors import AdapterRegistryError, ProviderFailoverError
 from vulcan_continuum.adapters.metadata import extract_provider_metadata
+from vulcan_continuum.adapters.registry import AdapterRegistry
 from vulcan_continuum.adapters.session import (
     ExactReplayAdapterHandle,
     LiveAdapterSession,
     RecordedAdapterSession,
+    SimulatedAdapterSession,
     TrialInteractionResult,
 )
 from vulcan_continuum.replay.exact import (
@@ -62,6 +67,8 @@ from vulcan_continuum.replay.exact import (
     ExactReplayEngine,
     ExactReplayResult,
 )
+
+AdapterSession = LiveAdapterSession | RecordedAdapterSession | SimulatedAdapterSession
 
 
 class TrialHarnessState(str, Enum):
@@ -135,13 +142,15 @@ class ContinuumTrialHarness:
     policy_receipts: list[PolicyReceipt] = field(default_factory=list)
     _registered_run_kind: RunKind | None = field(default=None, repr=False)
     _cancellation_bound_ms: int = 100
-    _adapter_session: LiveAdapterSession | RecordedAdapterSession | None = field(
-        default=None, repr=False
-    )
+    treatment_branch_id: str = ""
+    _adapter_registry: AdapterRegistry | None = field(default=None, repr=False)
+    _bound_adapter_id: str | None = field(default=None, repr=False)
+    _adapter_session: AdapterSession | None = field(default=None, repr=False)
     _exact_replay_handle: ExactReplayAdapterHandle | None = field(default=None, repr=False)
     _interaction_results: list[TrialInteractionResult] = field(default_factory=list, repr=False)
     _trial_result_cards: list[dict[str, Any]] = field(default_factory=list, repr=False)
     _capture_sequence_no: int = field(default=0, repr=False)
+    _failover_history: list[ProviderFailoverDecision] = field(default_factory=list, repr=False)
 
     @property
     def trial_id(self) -> str:
@@ -156,8 +165,16 @@ class ContinuumTrialHarness:
         return self.state in _TERMINAL_STATES
 
     @property
-    def adapter_session(self) -> LiveAdapterSession | RecordedAdapterSession | None:
+    def adapter_session(self) -> AdapterSession | None:
         return self._adapter_session
+
+    @property
+    def adapter_registry(self) -> AdapterRegistry | None:
+        return self._adapter_registry
+
+    @property
+    def failover_history(self) -> tuple[ProviderFailoverDecision, ...]:
+        return tuple(self._failover_history)
 
     @property
     def interaction_results(self) -> tuple[TrialInteractionResult, ...]:
@@ -168,15 +185,40 @@ class ContinuumTrialHarness:
         """Trial-level result surface with ADAPTER_MODE on every interaction (ADP-003)."""
         return tuple(self._trial_result_cards)
 
+    def attach_adapter_registry(self, registry: AdapterRegistry) -> None:
+        """Attach a capability registry; subsequent bind/invoke enforce ADP-001/002."""
+        if self._adapter_session is not None:
+            raise TrialHarnessError(
+                "attach_adapter_registry must precede bind_adapter_session"
+            )
+        self._adapter_registry = registry
+
     def bind_adapter_session(
-        self, session: LiveAdapterSession | RecordedAdapterSession
+        self,
+        session: AdapterSession,
+        *,
+        adapter_id: str | None = None,
     ) -> None:
-        """Bind an adapter session for this trial; records binding in evidence."""
+        """Bind an adapter session for this trial; records binding in evidence.
+
+        When an ``AdapterRegistry`` is attached, refuse unregistered adapters and
+        refuse sessions whose mode contradicts the declared capability manifest.
+        """
         if self._exact_replay_handle is not None:
             raise TrialHarnessError(
                 "cannot rebind adapter session during exact replay (ADP-006)"
             )
+        resolved_id = self._resolve_adapter_id(session, adapter_id=adapter_id)
+        if self._adapter_registry is not None:
+            try:
+                self._adapter_registry.assert_bind_allowed(resolved_id, session.mode)
+            except AdapterRegistryError as exc:
+                raise TrialHarnessError(str(exc)) from exc
+        elif adapter_id is not None and not adapter_id.strip():
+            raise TrialHarnessError("adapter_id must be non-empty when provided")
+
         self._adapter_session = session
+        self._bound_adapter_id = resolved_id
         self._append_event(
             event_type="adapter.session.bound",
             actor="harness.adapter",
@@ -184,6 +226,7 @@ class ContinuumTrialHarness:
                 "session_id": session.session_id,
                 "ADAPTER_MODE": session.mode.value,
                 "mode_label": session.mode_label,
+                "adapter_id": resolved_id,
             },
         )
 
@@ -192,6 +235,7 @@ class ContinuumTrialHarness:
         request: Mapping[str, Any] | None = None,
         *,
         fixture_name: str | None = None,
+        script_key: str | None = None,
         auto_capture: bool = False,
     ) -> TrialInteractionResult:
         """Invoke the bound adapter session and surface ADAPTER_MODE on the trial result."""
@@ -201,6 +245,7 @@ class ContinuumTrialHarness:
         session = self._adapter_session
         if session is None:
             raise TrialHarnessError("adapter session is not bound")
+        self._assert_registry_allows_invoke(session)
 
         if isinstance(session, LiveAdapterSession):
             if request is None:
@@ -212,8 +257,15 @@ class ContinuumTrialHarness:
                     "recorded adapter invoke requires fixture_name"
                 )
             result = session.invoke(fixture_name=fixture_name)
+        elif isinstance(session, SimulatedAdapterSession):
+            if script_key is None:
+                raise TrialHarnessError(
+                    "simulated adapter invoke requires script_key"
+                )
+            result = session.invoke(request, script_key=script_key)
         else:
-            raise TrialHarnessError(f"unsupported adapter session type: {type(session)!r}")
+            _: Never = session
+            raise TrialHarnessError(f"unsupported adapter session type: {type(_)!r}")
 
         self._record_interaction_result(result)
         if (
@@ -229,6 +281,94 @@ class ContinuumTrialHarness:
                 response=result.payload,
             )
         return result
+
+    def apply_provider_failover(
+        self,
+        *,
+        from_provider: str,
+        to_provider: str,
+        reason: str,
+        silent_continuation: bool = False,
+    ) -> ProviderFailoverDecision:
+        """Cross-provider failover: create a NEW treatment branch (ADP-011).
+
+        Refuses ``silent_continuation`` and refuses any path that would keep the
+        same branch id (failover ≠ equivalent continuation).
+        """
+        self._assert_running()
+        prior = self.treatment_branch_id.strip() or self.trial_id
+        try:
+            decision = plan_provider_failover(
+                current_branch_id=prior,
+                from_provider=from_provider,
+                to_provider=to_provider,
+                reason=reason,
+                silent_continuation=silent_continuation,
+            )
+        except ProviderFailoverError:
+            raise
+
+        if decision.new_treatment_branch_id == prior:
+            raise ProviderFailoverError(
+                "cross-provider failover must not continue the same treatment branch "
+                f"(ADP-011): branch={prior!r}"
+            )
+        if decision.prior_branch_id != prior:
+            raise ProviderFailoverError(
+                "failover prior_branch_id must match harness treatment_branch_id (ADP-011)"
+            )
+
+        self.treatment_branch_id = decision.new_treatment_branch_id
+        self._failover_history.append(decision)
+        self._append_event(
+            event_type="adapter.provider.failover",
+            actor="harness.adapter",
+            payload={
+                "prior_branch_id": decision.prior_branch_id,
+                "new_treatment_branch_id": decision.new_treatment_branch_id,
+                "from_provider": decision.from_provider,
+                "to_provider": decision.to_provider,
+                "reason": decision.reason,
+                "silent_continuation": False,
+            },
+        )
+        return decision
+
+    def continue_same_branch_after_failover(self, *_args: Any, **_kwargs: Any) -> None:
+        """Fail closed: callers must not treat failover as equivalent continuation (ADP-011)."""
+        raise ProviderFailoverError(
+            "refusing silent continuation on the same treatment branch after "
+            "cross-provider failover (ADP-011)"
+        )
+
+    def close_live_transport_and_begin_exact_replay(self) -> ExactReplayAdapterHandle:
+        """Explicit live→exact-replay handoff: close transport, then begin exact replay.
+
+        Never fabricates replay from an open live transport (ADP-006 residual).
+        """
+        self._assert_running()
+        session = self._adapter_session
+        if not isinstance(session, LiveAdapterSession):
+            raise TrialHarnessError(
+                "close_live_transport_and_begin_exact_replay requires LiveAdapterSession"
+            )
+        if session.transport.is_open:
+            session.transport.close()
+        if session.transport.is_open:
+            raise TrialHarnessError(
+                "failed to close live provider transport before exact replay (ADP-006)"
+            )
+        self._append_event(
+            event_type="adapter.exact_replay.handoff",
+            actor="harness.adapter",
+            payload={
+                "session_id": session.session_id,
+                "from_mode": "live",
+                "to_mode": "replay_emulated",
+                "transport_closed": True,
+            },
+        )
+        return self.begin_exact_replay()
 
     def capture_provider_response(
         self,
@@ -377,6 +517,7 @@ class ContinuumTrialHarness:
             kill_switch=kill_switch or KillSwitch(),
             capability_broker=capability_broker or CapabilityBroker(),
             network_mediator=network_mediator or NetworkDefaultDeny(),
+            treatment_branch_id=intent.trial_id,
             _cancellation_bound_ms=cancellation_bound_ms,
             _registered_run_kind=intent.run_kind,
         )
@@ -706,3 +847,42 @@ class ContinuumTrialHarness:
             raise TrialHarnessError(
                 "POL-001: attested input_digest does not match capability request"
             )
+
+    def _resolve_adapter_id(
+        self,
+        session: AdapterSession,
+        *,
+        adapter_id: str | None,
+    ) -> str | None:
+        if adapter_id is not None:
+            text = adapter_id.strip()
+            if not text:
+                raise TrialHarnessError("adapter_id must be non-empty when provided")
+            if session.manifest is not None and session.manifest.adapter_id != text:
+                raise TrialHarnessError(
+                    f"adapter_id {text!r} does not match session manifest "
+                    f"{session.manifest.adapter_id!r}"
+                )
+            return text
+        if session.manifest is not None:
+            return session.manifest.adapter_id
+        if self._adapter_registry is not None:
+            raise TrialHarnessError(
+                "adapter registry is attached; bind requires adapter_id or session.manifest "
+                "(ADP-001)"
+            )
+        return None
+
+    def _assert_registry_allows_invoke(self, session: AdapterSession) -> None:
+        if self._adapter_registry is None:
+            return
+        adapter_id = self._bound_adapter_id
+        if adapter_id is None:
+            raise TrialHarnessError(
+                "adapter registry is attached but bound adapter_id is missing (ADP-001)"
+            )
+        try:
+            self._adapter_registry.assert_mode_compatible(adapter_id, session.mode)
+        except AdapterRegistryError as exc:
+            raise TrialHarnessError(str(exc)) from exc
+

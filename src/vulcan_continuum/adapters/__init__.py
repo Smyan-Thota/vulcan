@@ -10,6 +10,7 @@ from vulcan_continuum.adapters.errors import (
     AdapterClaimBridgeError,
     AdapterError,
     AdapterIntegrityError,
+    AdapterRegistryError,
     ExactReplayTransportError,
     ProviderFailoverError,
 )
@@ -41,8 +42,10 @@ from vulcan_continuum.adapters.mode import (
     format_adapter_mode_label,
     require_adapter_mode,
 )
+from vulcan_continuum.adapters.registry import AdapterRegistry
 from vulcan_continuum.adapters.session import (
     FIXTURE_PROVENANCE_MARKER,
+    SIMULATED_PROVENANCE_MARKER,
     DegradationAuditRecord,
     ExactReplayAdapterHandle,
     FixtureStore,
@@ -52,17 +55,22 @@ from vulcan_continuum.adapters.session import (
     ProviderFailureKind,
     ProviderTransportError,
     RecordedAdapterSession,
+    SimulatedAdapterSession,
+    SimulatedResponseBank,
     TrialInteractionResult,
 )
 
 __all__ = [
     "CAPABILITY_MANIFEST_SCHEMA",
     "FIXTURE_PROVENANCE_MARKER",
+    "SIMULATED_PROVENANCE_MARKER",
     "AdapterCapabilityError",
     "AdapterClaimBridgeError",
     "AdapterError",
     "AdapterIntegrityError",
     "AdapterMode",
+    "AdapterRegistry",
+    "AdapterRegistryError",
     "CancellationCapability",
     "CapabilityManifest",
     "ConformanceLevel",
@@ -81,6 +89,8 @@ __all__ = [
     "ProviderFailureKind",
     "ProviderTransportError",
     "RecordedAdapterSession",
+    "SimulatedAdapterSession",
+    "SimulatedResponseBank",
     "ToolSemantics",
     "ToolVisibility",
     "TrialInteractionResult",

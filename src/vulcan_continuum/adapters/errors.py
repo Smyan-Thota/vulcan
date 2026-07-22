@@ -25,3 +25,7 @@ class AdapterClaimBridgeError(AdapterError):
 
 class ProviderFailoverError(AdapterError):
     """Raised when cross-provider failover would silently continue (ADP-011)."""
+
+
+class AdapterRegistryError(AdapterError):
+    """Raised when an adapter is unregistered or mode contradicts its manifest (ADP-001/002)."""

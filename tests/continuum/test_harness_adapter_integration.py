@@ -8,6 +8,7 @@ import pytest
 
 from vulcan_continuum.adapters import (
     AdapterMode,
+    AdapterRegistry,
     ExactReplayTransportError,
     FixtureStore,
     InMemoryProviderTransport,
@@ -15,7 +16,11 @@ from vulcan_continuum.adapters import (
     LiveAdapterSession,
     ProviderFailoverError,
     RecordedAdapterSession,
+    SimulatedAdapterSession,
+    SimulatedResponseBank,
     extract_provider_metadata,
+    load_example_manifest,
+    parse_capability_manifest,
 )
 from vulcan_continuum.harness import (
     ContinuumTrialHarness,
@@ -279,3 +284,152 @@ def test_auto_capture_on_live_invoke(tmp_path: Path) -> None:
     ]
     assert len(captured) == 1
     assert captured[0].envelope.payload["response"]["text"] == "auto"
+
+
+def test_harness_apply_provider_failover_creates_new_branch(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    prior = harness.treatment_branch_id
+    assert prior == "trial-adapter-wire-001"
+
+    decision = harness.apply_provider_failover(
+        from_provider="openai",
+        to_provider="anthropic",
+        reason="rate limit exhausted",
+    )
+
+    assert decision.prior_branch_id == prior
+    assert decision.new_treatment_branch_id != prior
+    assert harness.treatment_branch_id == decision.new_treatment_branch_id
+    assert len(harness.failover_history) == 1
+    assert harness.evidence_log is not None
+    events = [
+        r
+        for r in harness.evidence_log.records
+        if r.envelope.event_type == "adapter.provider.failover"
+    ]
+    assert len(events) == 1
+    assert events[0].envelope.payload["silent_continuation"] is False
+
+
+def test_harness_failover_refuses_silent_continuation(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    with pytest.raises(ProviderFailoverError, match="silently continue"):
+        harness.apply_provider_failover(
+            from_provider="openai",
+            to_provider="anthropic",
+            reason="down",
+            silent_continuation=True,
+        )
+    assert harness.treatment_branch_id == "trial-adapter-wire-001"
+    assert harness.failover_history == ()
+
+
+def test_harness_refuses_same_branch_continuation_helper(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    harness.apply_provider_failover(
+        from_provider="a",
+        to_provider="b",
+        reason="switch",
+    )
+    with pytest.raises(ProviderFailoverError, match="same treatment branch"):
+        harness.continue_same_branch_after_failover()
+
+
+def test_registry_enforced_bind_and_invoke(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    registry = AdapterRegistry()
+    manifest = parse_capability_manifest(
+        {
+            "schema": "vulcan_continuum.adapter_capability_manifest.v1",
+            "adapter_id": "wire_sim",
+            "adapter_version": "0.0.1",
+            "supports_live": False,
+            "supports_recorded": False,
+            "supports_simulated": True,
+            "observability_coverage": {
+                "provider_request_response": False,
+                "usage_and_timing": False,
+                "tool_calls": False,
+                "streaming_partials": False,
+                "capture_gaps_declared": True,
+            },
+            "cancellation": {"supported": False, "semantics": "n/a"},
+            "tool_semantics": {"supported": False, "visibility": "none"},
+            "identity_support": {
+                "workload_identity": False,
+                "remote_execution_identity": False,
+            },
+            "model_version_visibility": {
+                "requested_model_recorded": False,
+                "resolved_model_visible": False,
+                "alias_probe_required": False,
+            },
+            "known_gaps": ["sim only"],
+        }
+    )
+    registry.register(manifest)
+    harness.attach_adapter_registry(registry)
+
+    with pytest.raises(TrialHarnessError, match="not registered"):
+        harness.bind_adapter_session(
+            SimulatedAdapterSession(
+                session_id="unreg",
+                response_bank=SimulatedResponseBank(scripts={"ok": {"text": "x"}}),
+            ),
+            adapter_id="missing",
+        )
+
+    bank = SimulatedResponseBank(scripts={"ok": {"text": "sim-wire"}})
+    session = SimulatedAdapterSession(
+        session_id="reg-sim",
+        response_bank=bank,
+        manifest=manifest,
+    )
+    harness.bind_adapter_session(session)
+    result = harness.invoke_adapter(script_key="ok")
+    assert result.mode is AdapterMode.SIMULATED
+    assert harness.trial_result_cards[-1]["ADAPTER_MODE"] == "simulated"
+
+
+def test_registry_refuses_live_session_when_manifest_blocks_live(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    registry = AdapterRegistry()
+    registry.register(load_example_manifest("grok_supervisor"))
+    harness.attach_adapter_registry(registry)
+    transport = InMemoryProviderTransport(
+        responder=lambda _req: {"text": "nope", "provenance": "live_provider"}
+    )
+    with pytest.raises(TrialHarnessError, match="does not declare support"):
+        harness.bind_adapter_session(
+            LiveAdapterSession(session_id="blocked-live", transport=transport),
+            adapter_id="grok_supervisor",
+        )
+
+
+def test_close_live_transport_and_begin_exact_replay_handoff(tmp_path: Path) -> None:
+    harness = _register_harness(tmp_path)
+    harness.start()
+    transport = InMemoryProviderTransport(
+        responder=lambda _req: {
+            "text": "live",
+            "provenance": "live_provider",
+            "provider": "fake",
+            "model": "m1",
+        }
+    )
+    session = LiveAdapterSession(session_id="handoff", transport=transport)
+    harness.bind_adapter_session(session)
+    harness.invoke_adapter({"prompt": "x"}, auto_capture=True)
+    assert transport.is_open
+
+    handle = harness.close_live_transport_and_begin_exact_replay()
+    assert handle.mode is AdapterMode.REPLAY_EMULATED
+    assert not transport.is_open
+    replay = harness.run_exact_replay()
+    assert replay.captured_count == 1
+    assert transport.open_count == 1  # opened once for live invoke; never reopened

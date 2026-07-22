@@ -1,26 +1,26 @@
 # Continuum execution status
 
-Updated: 2026-07-22T09:31:31Z
+Updated: 2026-07-22T09:46:03Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-Wave 0–10: measurement + evidence + runtime + foundry + diagnosis + repair + replay + adapters + **harness↔adapter wiring**
+Wave 0–11: prior waves + **SimulatedAdapterSession, AdapterRegistry, ADP-011 harness failover, live→exact-replay handoff**
 
 ## Active slice
-Harness adapter integration (ADP-003/006/007 + RPL-001 path) — PASS review
+Tick 11 — PASS review → ADP-011 `implemented_unqualified`
 
 ## Latest dual-agent result
-- vulcan-composer implementer: harness bind/invoke/capture + ExactReplayEngine path + ADP-007 metadata + ADP-011 planner stub
-- vulcan-grok reviewer: PASS (32 focused tests); ADP-007 → implemented_unqualified; ADP-011 stays unimplemented (planner-only)
+- vulcan-grok implementer: simulated session, registry, failover branch API, transport handoff
+- vulcan-composer reviewer: PASS (51/51 scoped); ADP-011 → implemented_unqualified; not qualified
 
 ## Next recommended slices
-1. SimulatedAdapterSession + registry enforcement
-2. Wire ADP-011 into harness invoke/failover lifecycle
-3. Explicit live→exact-replay transport close/handoff helper
+1. ADP-008 explicit semantics stubs (rate limit/retry/stream/cancel/ambiguous)
+2. Claim/report surfaces so legacy PASS ≠ Continuum claim
+3. Require registry on harness production paths (opt-in → default-on)
 4. Deeper RPR/EVD qualification gates
-5. Claim/report surfaces so legacy PASS ≠ Continuum claim
+5. Keep dual-agent loop
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
@@ -28,6 +28,8 @@ Harness adapter integration (ADP-003/006/007 + RPL-001 path) — PASS review
 - No label leakage into repair prompts
 - No self-authorization of COI exemptions
 - No population mixing in uplift
+- Simulated ≠ recorded ≠ live
+- Failover ≠ equivalent continuation
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers

@@ -87,7 +87,7 @@ States: unimplemented | implemented_unqualified | qualified | exception | revoke
 | ADP-008 | unimplemented | — | — | — | — | — | — | — |
 | ADP-009 | unimplemented | — | — | — | — | — | — | — |
 | ADP-010 | unimplemented | — | — | — | — | — | — | — |
-| ADP-011 | unimplemented | — | — | — | — | — | — | — |
+| ADP-011 | implemented_unqualified | — | — | — | — | — | — | — |
 | ADP-012 | unimplemented | — | — | — | — | — | — | — |
 | DGN-001 | implemented_unqualified | src/vulcan_continuum | tests/continuum | FailureOntology six dimensions | — | — | — | — |
 | DGN-002 | unimplemented | — | — | — | — | — | — | — |
