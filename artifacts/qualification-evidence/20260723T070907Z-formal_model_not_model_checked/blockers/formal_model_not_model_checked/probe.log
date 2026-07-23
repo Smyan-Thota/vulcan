@@ -1,0 +1,19 @@
+probe_recorded_at: 2026-07-23T07:09:11Z
+probe_purpose: determine whether a real TLA+ model checker (TLC/Apalache) and a Java runtime are installed and runnable for formal_model_not_model_checked
+repo_commit: 8d3d5038f9e07c8d3e6d8f68143fb326fb927456
+==== java -version ====
+/usr/bin/bash: line 6: java: command not found
+java: command not found (exit 127)
+==== which java ====
+java: not on PATH
+==== tlc ====
+tlc: not on PATH
+==== apalache ====
+apalache: not on PATH
+==== tla2tools jar search (targeted: home, /usr/local, repo) ====
+no tla2tools jar in home
+no tla2tools jar in /usr/local
+/home/scott/long-run/self-repair-harness/src/vulcan_continuum/formal/lifecycle_models.tla
+==== python tla packages ====
+no tla/apalache python packages installed
+==== end probe ====

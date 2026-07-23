@@ -1,0 +1,27 @@
+spec_stub_declaration
+source_path: src/vulcan_continuum/formal/lifecycle_models.tla
+source_commit: 8d3d5038f9e07c8d3e6d8f68143fb326fb927456
+source_sha256: 5f3c27027d5e8cddc6baacbfc857bb4593733643799c403c9cefbc72e3eaf817
+note: verbatim lines from the source TLA file proving the Spec is documentation-only (not a verified, model-checked Spec).
+---- verbatim lines 1-7 ----
+---- MODULE lifecycle_models ----
+\* FOR-001 / FOR-002: Independent lifecycle invariant stub (not a model-checker run).
+\* This artifact expresses critical Continuum lifecycle invariants outside
+\* implementation code. It is intentionally a TLA+-style stub: operators and
+\* comments document the required topics; TLC/Apalache execution is out of scope
+\* for wave-0 (implemented_unqualified only).
+
+---- verbatim lines 62-73 ----
+\* Spec is a documentation placeholder — do not treat as a verified Spec.
+Init == TypeOK
+Next == UNCHANGED <<
+  runState, terminalCommit, authorized, effectDone,
+  sealedBundle, sealedMutable, cancelRequested,
+  retryCount, effectByKey, checkpointRestored
+>>
+Spec == Init /\ [][Next]_<<
+  runState, terminalCommit, authorized, effectDone,
+  sealedBundle, sealedMutable, cancelRequested,
+  retryCount, effectByKey, checkpointRestored
+>>
+---- end ----

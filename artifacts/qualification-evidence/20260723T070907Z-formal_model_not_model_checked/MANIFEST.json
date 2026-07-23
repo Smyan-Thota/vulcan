@@ -1,0 +1,48 @@
+{
+  "schema": "vulcan.qualification_evidence.v1",
+  "created_at": "2026-07-23T07:09:07Z",
+  "repo_commit": "8d3d5038f9e07c8d3e6d8f68143fb326fb927456",
+  "qualified_claim": false,
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "blocker_id": "formal_model_not_model_checked",
+  "requirement_ids": [
+    "FOR-001",
+    "FOR-002",
+    "FOR-006"
+  ],
+  "clear_api_evidence": {
+    "tool_log_digest": "",
+    "model_checker_attested": false,
+    "counterexample_bundle_digest": ""
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "ff960a4d41905435868dbe2268b838da32c32372178767d6bbf14d3768a5fd66",
+      "role": "package_readme"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/missing_items.json",
+      "sha256": "926d9f1d4af0afd672f1eaac0b658356891393ab577bbdf43012039e975b0774",
+      "role": "filed_missing_items"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/probe.log",
+      "sha256": "aab94cb8039be93a00e08b48bcb80d3d49eca36b000ad5c84a86031dae226ec1",
+      "role": "real_environment_probe_log"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/spec_stub_declaration.txt",
+      "sha256": "12122a380cd656eb9b553ac1a8edb62ddaff53d1483237f25bd74d24c6e954d0",
+      "role": "verbatim_source_stub_declaration"
+    }
+  ],
+  "blocker_status": {
+    "live_provider_keys_absent": "not_started",
+    "stub_oracle_only": "evidence_recorded",
+    "no_chaos_drills": "not_started",
+    "formal_model_not_model_checked": "incomplete",
+    "no_independent_reproduction": "not_started",
+    "evidence_completeness_ungated": "not_started"
+  }
+}

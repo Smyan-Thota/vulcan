@@ -1,0 +1,46 @@
+{
+  "blocker_id": "formal_model_not_model_checked",
+  "requirement_ids": ["FOR-001", "FOR-002", "FOR-006"],
+  "status": "incomplete",
+  "recorded_at": "2026-07-23T07:09:11Z",
+  "repo_commit": "8d3d5038f9e07c8d3e6d8f68143fb326fb927456",
+  "summary": "A real TLA+ model checker (TLC or Apalache) could not be run because (a) no model-checker binary is installed and (b) the only Spec in-repo is a documentation stub. Per LIVE_EVIDENCE_AGENT_BRIEF.md §3.D step 5, success is NOT claimed for a documentation-only Spec.",
+  "missing_items": [
+    {
+      "id": "model_checker_binary",
+      "description": "No TLC (tla2tools.jar) or Apalache binary is installed or on PATH. probe.log shows java/tlc/apalache all 'command not found'.",
+      "required_for": "tool_log_digest, model_checker_attested"
+    },
+    {
+      "id": "java_runtime",
+      "description": "No Java runtime is installed (java: command not found). TLC and Apalache both require a JVM.",
+      "required_for": "running TLC/Apalache"
+    },
+    {
+      "id": "non_stub_spec",
+      "description": "src/vulcan_continuum/formal/lifecycle_models.tla is a documentation stub: Next == UNCHANGED <<...>> (no real state transitions), and the file states 'do not treat as a verified Spec' and 'TLC/Apalache execution is out of scope for wave-0'. A real, model-checkable extended Spec with Init, non-trivial Next transitions, and declared invariants must be authored (brief §3.D step 2 allows an extended Spec; README must say so).",
+      "required_for": "a meaningful model-check result (not a trivial stutter-check)"
+    },
+    {
+      "id": "tool_version_record",
+      "description": "tool_version.txt with the exact TLC/Apalache + Java version must be produced once a real run occurs.",
+      "required_for": "model_checker_attested"
+    },
+    {
+      "id": "counterexample_regression_links",
+      "description": "If the real run produces counterexamples, they must be stored under counterexamples/ and linked to regression tests under tests/continuum/ that fail if the counterexample reappears; bundle digest = counterexample_bundle_digest. If the run finds no counterexamples, the future wiring PR must define how the no-counterexample case is attested.",
+      "required_for": "counterexample_bundle_digest"
+    }
+  ],
+  "clear_api_evidence_state": {
+    "tool_log_digest": "",
+    "model_checker_attested": false,
+    "counterexample_bundle_digest": ""
+  },
+  "what_was_done_this_run": [
+    "Ran real environment probes (java/tlc/apalache/jar search) captured in probe.log.",
+    "Recorded the source Spec's own documentation-only declaration verbatim with its sha256 in spec_stub_declaration.txt.",
+    "Did NOT fabricate a model-check log, did NOT hand-write a 'passed' note, did NOT claim success."
+  ],
+  "qualified_claim": false
+}
