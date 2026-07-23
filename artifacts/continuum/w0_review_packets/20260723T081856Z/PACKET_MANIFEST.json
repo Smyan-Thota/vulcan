@@ -1,0 +1,32 @@
+{
+  "expected_vignette_ids": [
+    "W0-VIG-001",
+    "W0-VIG-002",
+    "W0-VIG-003",
+    "W0-VIG-004",
+    "W0-VIG-005",
+    "W0-VIG-006"
+  ],
+  "experiment_id": "EXP-W0-CLAIM-TAXONOMY-001",
+  "files": [
+    {
+      "path": "reviewer-a.packet.json",
+      "reviewer_id": "reviewer-a",
+      "sha256": "b1d531c5900c2169c1a4a5428e81a0f8556115597fc20202796bba108d80af97"
+    },
+    {
+      "path": "reviewer-b.packet.json",
+      "reviewer_id": "reviewer-b",
+      "sha256": "423a9a2acbb91e74a6cc562d4d3a0a3b606d995a96d3fbbe44bda4f5fc1bd4bf"
+    }
+  ],
+  "generated_at": "2026-07-23T08:18:56Z",
+  "labels_present": false,
+  "qualified_claim": false,
+  "reviewer_ids": [
+    "reviewer-a",
+    "reviewer-b"
+  ],
+  "schema": "vulcan_continuum.w0_reviewer_packet_manifest.v1",
+  "source": "validated W0 vignette prompts; answer fields and reviewer notes withheld"
+}

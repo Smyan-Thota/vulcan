@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "/home/scott/long-run/self-repair-harness/.venv/bin/python3",
+    "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T082356Z-reproduction_v1/blockers/no_independent_reproduction/independent_lab/independent_reproduce.py",
+    "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T082356Z-reproduction_v1/blockers/no_independent_reproduction/challenge/fixture.json"
+  ],
+  "environment_keys": [],
+  "returncode": 0,
+  "shell": false,
+  "stderr": "",
+  "stdout": "{\"challenge_id\": \"sealed-sum-v1\", \"result\": 48}\n"
+}

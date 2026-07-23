@@ -1,0 +1,11 @@
+{
+  "bundle_manifest_digest": "43ff8561ce907cba45a6352058563386dad0e34fdf20293c346703f8c16047b9",
+  "notes": [
+    "local test signature verified over manifest_digest",
+    "authorization/certificate/freshness remain unchecked (PRV-004)"
+  ],
+  "qualification_claim": false,
+  "schema": "vulcan.disconnected_verifier_report.v1",
+  "signature_status": "valid",
+  "verified": true
+}

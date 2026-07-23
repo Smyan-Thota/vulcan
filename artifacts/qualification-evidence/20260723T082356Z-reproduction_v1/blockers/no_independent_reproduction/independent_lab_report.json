@@ -1,0 +1,9 @@
+{
+  "challenge_id": "sealed-sum-v1",
+  "fixture_digest": "6dbdda30dde2bdff1ea3979b2384c14b5a9877160dee72f422fd3161aa58cf25",
+  "lab_id": "lab-disconnected-fixture-v1",
+  "passed": true,
+  "qualified_claim": false,
+  "schema": "vulcan.independent_lab_report.v1",
+  "verdict_digest": "9418c3ae85db4ac4c9d2153387d114a0ffde30a23764c8a9039c26a4d3d8a348"
+}

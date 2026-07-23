@@ -1,0 +1,6 @@
+{
+  "error": "corrupt JSONL at line 8: /tmp/continuum-evidence-tamper-k7z1nv_m/bundle/evidence.jsonl",
+  "qualification_claim": false,
+  "schema": "vulcan.evidence_tamper_probe.v1",
+  "tampered_bundle_rejected": true
+}

@@ -8,8 +8,11 @@ incomplete / stub evidence in wave-0 (RPR-005 / RPR-008).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from vulcan_continuum.qualification.readiness import (
@@ -19,6 +22,133 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 STUB_ORACLE_BLOCKER_ID = "stub_oracle_only"
+
+
+def verify_oracle_evidence_package(package_root: Path | str) -> dict[str, Any]:
+    """Verify a process-oracle evidence package without clearing readiness.
+
+    This validates the manifest, every listed file digest, the three clear-gate
+    digest references, and the package's explicit non-qualification status.
+    It intentionally does not validate OS isolation or change blocker state.
+    """
+    root = Path(package_root)
+    manifest_path = root / "MANIFEST.json"
+    if not manifest_path.is_file():
+        raise QualificationReadinessError(
+            f"oracle evidence manifest not found: {manifest_path}",
+            reason="oracle_manifest_missing",
+            blockers=qualification_blockers(),
+        )
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise QualificationReadinessError(
+            f"oracle evidence manifest unreadable: {manifest_path}",
+            reason="oracle_manifest_corrupt",
+            blockers=qualification_blockers(),
+        ) from exc
+    if not isinstance(manifest, dict):
+        raise QualificationReadinessError(
+            "oracle evidence manifest must be a JSON object",
+            reason="oracle_manifest_invalid",
+            blockers=qualification_blockers(),
+        )
+    if manifest.get("schema") != "vulcan.qualification_evidence.v1":
+        raise QualificationReadinessError(
+            "unsupported oracle evidence manifest schema",
+            reason="oracle_manifest_schema",
+            blockers=qualification_blockers(),
+        )
+    if manifest.get("blocker_id") != STUB_ORACLE_BLOCKER_ID:
+        raise QualificationReadinessError(
+            "oracle evidence package is for the wrong blocker",
+            reason="oracle_manifest_blocker_mismatch",
+            blockers=qualification_blockers(),
+        )
+    if manifest.get("qualified_claim") is not False:
+        raise QualificationReadinessError(
+            "oracle evidence package must explicitly carry qualified_claim=false",
+            reason="oracle_manifest_claim_inflation",
+            blockers=qualification_blockers(),
+        )
+    listed = manifest.get("files")
+    if not isinstance(listed, list) or not listed:
+        raise QualificationReadinessError(
+            "oracle evidence manifest must list files",
+            reason="oracle_manifest_files_missing",
+            blockers=qualification_blockers(),
+        )
+    actual_digests: dict[str, str] = {}
+    for item in listed:
+        if not isinstance(item, dict):
+            raise QualificationReadinessError(
+                "oracle evidence manifest contains a non-object file entry",
+                reason="oracle_manifest_file_invalid",
+                blockers=qualification_blockers(),
+            )
+        relative = str(item.get("path", "")).strip()
+        expected = str(item.get("sha256", "")).strip().lower()
+        if not relative or relative.startswith("/") or ".." in Path(relative).parts:
+            raise QualificationReadinessError(
+                f"invalid oracle evidence relative path: {relative!r}",
+                reason="oracle_manifest_path_invalid",
+                blockers=qualification_blockers(),
+            )
+        path = root / relative
+        if not path.is_file():
+            raise QualificationReadinessError(
+                f"oracle evidence file missing: {relative}",
+                reason="oracle_evidence_file_missing",
+                blockers=qualification_blockers(),
+            )
+        digest = _sha256_file(path)
+        if len(expected) != 64 or digest != expected:
+            raise QualificationReadinessError(
+                f"oracle evidence digest mismatch: {relative}",
+                reason="oracle_evidence_digest_mismatch",
+                blockers=qualification_blockers(),
+            )
+        actual_digests[relative] = digest
+
+    gate_evidence = manifest.get("clear_api_evidence")
+    if not isinstance(gate_evidence, dict) or not gate_evidence.get(
+        "independent_oracle_attested"
+    ):
+        raise QualificationReadinessError(
+            "oracle evidence package lacks independent_oracle_attested=true",
+            reason="oracle_attestation_missing",
+            blockers=qualification_blockers(),
+        )
+    for evidence_key, suffix in (
+        ("outside_boundary_digest", "boundary.json"),
+        ("execution_log_digest", "oracle_execution.log"),
+        ("verdict_digest", "verdict.json"),
+    ):
+        expected = str(gate_evidence.get(evidence_key, "")).strip().lower()
+        matching = [digest for path, digest in actual_digests.items() if path.endswith(suffix)]
+        if not expected or expected not in matching:
+            raise QualificationReadinessError(
+                f"oracle evidence clear_api_evidence mismatch: {evidence_key}",
+                reason="oracle_clear_digest_reference_invalid",
+                blockers=qualification_blockers(),
+            )
+    return {
+        "package_root": str(root),
+        "manifest_path": str(manifest_path),
+        "file_count": len(actual_digests),
+        "all_file_digests_verified": True,
+        "qualified_claim": False,
+        "blocker_id": STUB_ORACLE_BLOCKER_ID,
+        "note": "package integrity verified; readiness remains blocked until OS isolation and clear policy qualify",
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -116,6 +246,14 @@ def clear_stub_oracle_with_evidence(
     boundary_digest = str(evidence.get("outside_boundary_digest", "")).strip()
     execution_log_digest = str(evidence.get("execution_log_digest", "")).strip()
     incomplete_reasons: list[str] = []
+    package_root = str(evidence.get("package_root", "")).strip()
+    if package_root:
+        try:
+            package_report = verify_oracle_evidence_package(package_root)
+            if not package_report["all_file_digests_verified"]:
+                incomplete_reasons.append("oracle_evidence_package_not_verified")
+        except QualificationReadinessError as exc:
+            incomplete_reasons.append(f"oracle_evidence_package_invalid:{exc.reason}")
     if not attempts:
         incomplete_reasons.append("no_oracle_attempts_recorded")
     if not independent_attested:

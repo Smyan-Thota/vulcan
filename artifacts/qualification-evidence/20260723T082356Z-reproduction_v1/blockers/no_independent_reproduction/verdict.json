@@ -1,0 +1,15 @@
+{
+  "challenge_id": "sealed-sum-v1",
+  "expected": {
+    "challenge_id": "sealed-sum-v1",
+    "result": 48
+  },
+  "independent_lab_id": "lab-disconnected-fixture-v1",
+  "observed": {
+    "challenge_id": "sealed-sum-v1",
+    "result": 48
+  },
+  "passed": true,
+  "qualified_claim": false,
+  "schema": "vulcan.independent_reproduction_verdict.v1"
+}

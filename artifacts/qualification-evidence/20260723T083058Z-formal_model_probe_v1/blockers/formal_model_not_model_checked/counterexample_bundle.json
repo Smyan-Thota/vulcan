@@ -1,0 +1,7 @@
+{
+  "checker_invoked": false,
+  "counterexamples_checked": false,
+  "note": "No TLC/Apalache output exists until the checker toolchain is installed.",
+  "qualified_claim": false,
+  "schema": "vulcan.formal_counterexample_bundle.v1"
+}

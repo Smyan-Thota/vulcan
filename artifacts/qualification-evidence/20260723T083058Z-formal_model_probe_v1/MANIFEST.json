@@ -1,0 +1,55 @@
+{
+  "blocker_id": "formal_model_not_model_checked",
+  "blocker_status": {
+    "evidence_completeness_ungated": "evidence_recorded",
+    "formal_model_not_model_checked": "incomplete",
+    "live_provider_keys_absent": "not_started",
+    "no_chaos_drills": "evidence_recorded",
+    "no_independent_reproduction": "evidence_recorded",
+    "stub_oracle_only": "evidence_recorded"
+  },
+  "clear_api_evidence": {
+    "counterexample_bundle_digest": "d9348b4f106c6e227d2f45bd3cac553a9612a04b88eb8e0dc750c9b6d9f8b907",
+    "model_artifact_digest": "5f3c27027d5e8cddc6baacbfc857bb4593733643799c403c9cefbc72e3eaf817",
+    "model_checker_attested": false,
+    "tool_log_digest": "d2ff0089b94d7f17f5a8218daac7f874dbcb6e0cf318393e08df7624a6000f41"
+  },
+  "created_at": "2026-07-23T08:30:58Z",
+  "files": [
+    {
+      "path": "blockers/formal_model_not_model_checked/README.md",
+      "role": "reproduction_instructions",
+      "sha256": "169818f3c21c98cc854d68af5686af243fb6592793138be89516fcdd3e3aaf33"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/counterexample_bundle.json",
+      "role": "counterexample_bundle",
+      "sha256": "d9348b4f106c6e227d2f45bd3cac553a9612a04b88eb8e0dc750c9b6d9f8b907"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/model/lifecycle_models.tla",
+      "role": "formal_model_source",
+      "sha256": "5f3c27027d5e8cddc6baacbfc857bb4593733643799c403c9cefbc72e3eaf817"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/tool_probe.json",
+      "role": "checker_toolchain_probe",
+      "sha256": "d2ff0089b94d7f17f5a8218daac7f874dbcb6e0cf318393e08df7624a6000f41"
+    }
+  ],
+  "qualified_claim": false,
+  "repo_commit": "4e3cc487c9f49bd809d80423d3c601555ad0ec74",
+  "requirement_ids": [
+    "FOR-001",
+    "FOR-002",
+    "FOR-003"
+  ],
+  "schema": "vulcan.qualification_evidence.v1",
+  "toolchain": {
+    "apalache_path": null,
+    "checker_invoked": false,
+    "java_path": null,
+    "model_checker_attested": false,
+    "tlc_path": null
+  }
+}

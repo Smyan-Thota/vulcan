@@ -1,0 +1,5 @@
+{
+  "qualified_claim": false,
+  "schema": "vulcan.chaos_tamper_probe.v1",
+  "tampered_results_rejected": true
+}

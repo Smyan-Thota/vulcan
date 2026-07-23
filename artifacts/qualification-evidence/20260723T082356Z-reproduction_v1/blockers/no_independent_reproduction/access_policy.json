@@ -1,0 +1,14 @@
+{
+  "allowed_inputs": [
+    "challenge/fixture.json"
+  ],
+  "challenge_id": "sealed-sum-v1",
+  "forbidden_inputs": [
+    "challenge/expected.json"
+  ],
+  "independent_lab_id": "lab-disconnected-fixture-v1",
+  "network": "disabled",
+  "qualified_claim": false,
+  "schema": "vulcan.reproduction_access_policy.v1",
+  "secrets": "absent"
+}

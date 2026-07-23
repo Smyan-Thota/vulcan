@@ -32,6 +32,7 @@ The five current classes also conflate different layers. A malformed tool call, 
 7. [REQUIREMENTS_AND_ACCEPTANCE.md](REQUIREMENTS_AND_ACCEPTANCE.md) — normative requirements and acceptance gates for the successor.
 8. [SOURCE_LEDGER.md](SOURCE_LEDGER.md) — source ledger with relevance, authority, and cautions.
 9. [AUTONOMOUS_IMPLEMENTATION_PROMPT.md](AUTONOMOUS_IMPLEMENTATION_PROMPT.md) — singular Cursor kickoff prompt for an autonomous Grok 4.5 and Composer 2.5 implementation run.
+10. [COMPLETION_AUDIT_2026-07-23.md](COMPLETION_AUDIT_2026-07-23.md) — fresh evidence-backed completion audit, blockers, and critical path.
 
 ## Non-negotiable strategic decisions
 

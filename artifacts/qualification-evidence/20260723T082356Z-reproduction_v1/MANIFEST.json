@@ -1,0 +1,81 @@
+{
+  "blocker_id": "no_independent_reproduction",
+  "blocker_status": {
+    "evidence_completeness_ungated": "evidence_recorded",
+    "formal_model_not_model_checked": "not_started",
+    "live_provider_keys_absent": "not_started",
+    "no_chaos_drills": "not_started",
+    "no_independent_reproduction": "evidence_recorded",
+    "stub_oracle_only": "evidence_recorded"
+  },
+  "clear_api_evidence": {
+    "access_policy_digest": "7ebc359b7f6398158b1b9086b267b94027fc9c7d778004b345bdd95cfedc7205",
+    "independent_lab_attested": true,
+    "independent_lab_digest": "ed6a86e2e1c306bd5794650bf6c536252cdf157547342de5fc66e5e4a100de3c",
+    "sealed_challenge_attested": true,
+    "sealed_fixture_digest": "6dbdda30dde2bdff1ea3979b2384c14b5a9877160dee72f422fd3161aa58cf25",
+    "tamper_probe_digest": "a2f68be715bb976dc28417182e479d15ac0589967c6901d97a8528d476ed6ca6",
+    "tamper_rejection_attested": true
+  },
+  "created_at": "2026-07-23T08:23:56Z",
+  "files": [
+    {
+      "path": "blockers/no_independent_reproduction/README.md",
+      "role": "reproduction_instructions",
+      "sha256": "652f1f4533798222bec902872d597b91a48d3ce72b684d9721a42b0d64751eab"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/access_policy.json",
+      "role": "challenge_access_policy",
+      "sha256": "7ebc359b7f6398158b1b9086b267b94027fc9c7d778004b345bdd95cfedc7205"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/challenge/expected.json",
+      "role": "sealed_expected_answer",
+      "sha256": "7c1a5b45fd50342010f1c59d08c198d56a40b121cc51f216c135099aa6115e44"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/challenge/fixture.json",
+      "role": "sealed_challenge_fixture",
+      "sha256": "6dbdda30dde2bdff1ea3979b2384c14b5a9877160dee72f422fd3161aa58cf25"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/independent_lab/independent_reproduce.py",
+      "role": "independent_lab_program",
+      "sha256": "00af9355f673160463c0c3612cb437e3324c1d89386b0bc27cd7cb5c0f53c692"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/independent_lab_execution.log",
+      "role": "evidence_artifact",
+      "sha256": "03571bac93d98ddf1828c8b10031f0a1cc9faa7017f26df6e0cffc202d6aba28"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/independent_lab_report.json",
+      "role": "independent_lab_report",
+      "sha256": "ed6a86e2e1c306bd5794650bf6c536252cdf157547342de5fc66e5e4a100de3c"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/tamper_probe.json",
+      "role": "tamper_rejection_probe",
+      "sha256": "a2f68be715bb976dc28417182e479d15ac0589967c6901d97a8528d476ed6ca6"
+    },
+    {
+      "path": "blockers/no_independent_reproduction/verdict.json",
+      "role": "evidence_artifact",
+      "sha256": "9418c3ae85db4ac4c9d2153387d114a0ffde30a23764c8a9039c26a4d3d8a348"
+    }
+  ],
+  "note": "Local sealed-challenge evidence only; independent lab provenance remains external.",
+  "qualified_claim": false,
+  "repo_commit": "4e3cc487c9f49bd809d80423d3c601555ad0ec74",
+  "reproduction_verdict": {
+    "passed": true,
+    "verdict_digest": "9418c3ae85db4ac4c9d2153387d114a0ffde30a23764c8a9039c26a4d3d8a348"
+  },
+  "requirement_ids": [
+    "EVL-015",
+    "PRV-009",
+    "PRV-010"
+  ],
+  "schema": "vulcan.qualification_evidence.v1"
+}

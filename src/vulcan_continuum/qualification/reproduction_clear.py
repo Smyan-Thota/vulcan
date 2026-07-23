@@ -8,8 +8,11 @@ evidence-backed API — which refuses incomplete / stub evidence in wave-0.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from vulcan_continuum.qualification.readiness import (
@@ -19,6 +22,103 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 INDEPENDENT_REPRODUCTION_BLOCKER_ID = "no_independent_reproduction"
+REPRODUCTION_PACKAGE_SCHEMA = "vulcan.qualification_evidence.v1"
+
+
+def verify_reproduction_evidence_package(package_root: Path | str) -> dict[str, Any]:
+    """Verify a sealed-challenge package without clearing the reproduction gate."""
+    root = Path(package_root)
+    manifest_path = root / "MANIFEST.json"
+
+    def refuse(message: str, reason: str) -> None:
+        raise QualificationReadinessError(
+            message,
+            reason=reason,
+            blockers=qualification_blockers(),
+        )
+
+    if not manifest_path.is_file():
+        refuse("reproduction evidence manifest not found", "reproduction_manifest_missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise QualificationReadinessError(
+            "reproduction evidence manifest is corrupt or unreadable",
+            reason="reproduction_manifest_corrupt",
+            blockers=qualification_blockers(),
+        ) from exc
+    if not isinstance(manifest, dict):
+        refuse("reproduction evidence manifest must be an object", "reproduction_manifest_invalid")
+    if manifest.get("schema") != REPRODUCTION_PACKAGE_SCHEMA:
+        refuse("unsupported reproduction evidence manifest schema", "reproduction_manifest_schema")
+    if manifest.get("blocker_id") != INDEPENDENT_REPRODUCTION_BLOCKER_ID:
+        refuse("reproduction evidence package is for the wrong blocker", "reproduction_blocker_mismatch")
+    if manifest.get("qualified_claim") is not False:
+        refuse("reproduction package must explicitly carry qualified_claim=false", "reproduction_claim_inflation")
+    listed = manifest.get("files")
+    if not isinstance(listed, list) or not listed:
+        refuse("reproduction evidence manifest must list files", "reproduction_files_missing")
+
+    root_resolved = root.resolve()
+    actual: dict[str, str] = {}
+    for item in listed:
+        if not isinstance(item, dict):
+            refuse("reproduction file entry must be an object", "reproduction_file_invalid")
+        relative = str(item.get("path", "")).strip()
+        expected = str(item.get("sha256", "")).strip().lower()
+        path = root / relative
+        if (
+            not relative
+            or relative.startswith("/")
+            or ".." in Path(relative).parts
+            or path.is_symlink()
+            or not path.resolve().is_relative_to(root_resolved)
+            or not path.is_file()
+        ):
+            refuse(f"invalid or missing reproduction evidence file: {relative!r}", "reproduction_path_invalid")
+        if relative in actual:
+            refuse(f"duplicate reproduction evidence file: {relative}", "reproduction_file_duplicate")
+        digest = _sha256_file(path)
+        if len(expected) != 64 or digest != expected:
+            refuse(f"reproduction evidence digest mismatch: {relative}", "reproduction_digest_mismatch")
+        actual[relative] = digest
+
+    gate = manifest.get("clear_api_evidence")
+    if not isinstance(gate, dict):
+        refuse("reproduction package lacks clear_api_evidence", "reproduction_attestation_missing")
+    for key in ("sealed_challenge_attested", "independent_lab_attested", "tamper_rejection_attested"):
+        if gate.get(key) is not True:
+            refuse(f"reproduction package lacks {key}=true", "reproduction_attestation_missing")
+    for key, suffix in (
+        ("sealed_fixture_digest", "challenge/fixture.json"),
+        ("independent_lab_digest", "independent_lab_report.json"),
+        ("access_policy_digest", "access_policy.json"),
+        ("tamper_probe_digest", "tamper_probe.json"),
+    ):
+        expected = str(gate.get(key, "")).strip().lower()
+        if not expected or expected not in [digest for path, digest in actual.items() if path.endswith(suffix)]:
+            refuse(f"reproduction clear_api_evidence mismatch: {key}", "reproduction_reference_invalid")
+    verdict = manifest.get("reproduction_verdict")
+    if not isinstance(verdict, dict) or verdict.get("passed") is not True:
+        refuse("reproduction package verdict is not passed", "reproduction_not_passed")
+    return {
+        "package_root": str(root),
+        "manifest_path": str(manifest_path),
+        "file_count": len(actual),
+        "all_file_digests_verified": True,
+        "qualified_claim": False,
+        "blocker_id": INDEPENDENT_REPRODUCTION_BLOCKER_ID,
+        "reproduction_passed": True,
+        "note": "sealed-challenge integrity verified; readiness remains blocked until independent lab provenance is production-qualified",
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -116,6 +216,14 @@ def clear_independent_reproduction_with_evidence(
     lab_digest = str(evidence.get("independent_lab_digest", "")).strip()
     policy_digest = str(evidence.get("access_policy_digest", "")).strip()
     incomplete_reasons: list[str] = []
+    package_root = str(evidence.get("package_root", "")).strip()
+    if package_root:
+        try:
+            package_report = verify_reproduction_evidence_package(package_root)
+            if not package_report["all_file_digests_verified"]:
+                incomplete_reasons.append("reproduction_package_not_verified")
+        except QualificationReadinessError as exc:
+            incomplete_reasons.append(f"reproduction_package_invalid:{exc.reason}")
     if not attempts:
         incomplete_reasons.append("no_reproduction_attempts_recorded")
     if not sealed_attested:

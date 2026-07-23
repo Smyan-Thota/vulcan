@@ -114,6 +114,11 @@ from vulcan_continuum.repair.plan import (
     RepairabilityClass,
     is_never_auto_applied,
 )
+from vulcan_continuum.repair.process_oracle import (
+    ProcessIndependentOracle,
+    ProcessOracleError,
+    ProcessOracleExecution,
+)
 
 __all__ = [
     "CounterfactualPair",
@@ -194,6 +199,9 @@ __all__ = [
     "RepairSelectionError",
     "RepairVerificationError",
     "RepairVerificationReport",
+    "ProcessIndependentOracle",
+    "ProcessOracleError",
+    "ProcessOracleExecution",
     "StubIndependentOracle",
     "accept_repair_with_oracle",
     "refuse_hardcoded_oracle_qualification",

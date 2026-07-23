@@ -1,0 +1,11 @@
+{
+  "boundary_attested": true,
+  "environment_keys": [],
+  "limitation": "process-level separation only; OS sandbox qualification remains outstanding",
+  "oracle_cwd": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T080239Z-process_oracle_v1/blockers/stub_oracle_only/oracle_workspace",
+  "oracle_executable": "/home/scott/long-run/self-repair-harness/.venv/bin/python3",
+  "oracle_script": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T080239Z-process_oracle_v1/blockers/stub_oracle_only/oracle_workspace/independent_oracle.py",
+  "schema": "vulcan.process_oracle_boundary.v1",
+  "shell": false,
+  "worker_writable_root": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T080239Z-process_oracle_v1/blockers/stub_oracle_only/worker_workspace"
+}

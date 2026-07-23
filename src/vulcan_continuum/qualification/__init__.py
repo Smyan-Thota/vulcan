@@ -13,6 +13,7 @@ from vulcan_continuum.qualification.chaos_drills import (
     clear_no_chaos_drills_with_evidence,
     readiness_still_blocked_after_recordings,
     record_stub_chaos_drill,
+    verify_chaos_evidence_package,
 )
 from vulcan_continuum.qualification.clear_gate_inventory import (
     CLEAR_GATE_INVENTORY,
@@ -27,6 +28,7 @@ from vulcan_continuum.qualification.evidence_clear import (
     clear_evidence_completeness_with_evidence,
     readiness_still_blocked_after_evidence_recordings,
     record_stub_evidence_gate_attempt,
+    verify_evidence_completeness_package,
 )
 from vulcan_continuum.qualification.live_keys_clear import (
     LIVE_PROVIDER_KEYS_BLOCKER_ID,
@@ -43,6 +45,7 @@ from vulcan_continuum.qualification.model_check_clear import (
     clear_formal_model_with_evidence,
     readiness_still_blocked_after_model_check_recordings,
     record_stub_model_check_run,
+    verify_formal_model_evidence_package,
 )
 from vulcan_continuum.qualification.oracle_clear import (
     STUB_ORACLE_BLOCKER_ID,
@@ -51,6 +54,7 @@ from vulcan_continuum.qualification.oracle_clear import (
     clear_stub_oracle_with_evidence,
     readiness_still_blocked_after_oracle_recordings,
     record_stub_oracle_attempt,
+    verify_oracle_evidence_package,
 )
 from vulcan_continuum.qualification.readiness import (
     QualificationBlocker,
@@ -70,6 +74,7 @@ from vulcan_continuum.qualification.reproduction_clear import (
     clear_independent_reproduction_with_evidence,
     readiness_still_blocked_after_reproduction_recordings,
     record_stub_reproduction_attempt,
+    verify_reproduction_evidence_package,
 )
 
 __all__ = [
@@ -98,12 +103,14 @@ __all__ = [
     "assert_clear_gates_cover_readiness_blockers",
     "assert_not_qualified",
     "clear_evidence_completeness_with_evidence",
+    "verify_evidence_completeness_package",
     "clear_formal_model_with_evidence",
     "clear_gate_blocker_ids",
     "clear_independent_reproduction_with_evidence",
     "clear_live_provider_keys_with_evidence",
     "clear_no_chaos_drills_with_evidence",
     "clear_stub_oracle_with_evidence",
+    "verify_oracle_evidence_package",
     "finalize_unqualified_emit_production",
     "is_qualified_attempt",
     "qualification_blockers",
@@ -114,11 +121,14 @@ __all__ = [
     "readiness_still_blocked_after_recordings",
     "readiness_still_blocked_after_reproduction_recordings",
     "record_stub_chaos_drill",
+    "verify_chaos_evidence_package",
     "record_stub_evidence_gate_attempt",
     "record_stub_live_key_attempt",
     "record_stub_model_check_run",
+    "verify_formal_model_evidence_package",
     "record_stub_oracle_attempt",
     "record_stub_reproduction_attempt",
+    "verify_reproduction_evidence_package",
     "refuse_claim_qualified_transition_production",
     "refuse_qualified_flag_production",
     "refuse_qualified_in_tree_production",

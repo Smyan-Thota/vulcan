@@ -1,0 +1,10 @@
+{
+  "apalache_path": null,
+  "checker_invoked": false,
+  "java_path": null,
+  "model_checker_attested": false,
+  "qualified_claim": false,
+  "reason": "probe only; no model checker invocation was made",
+  "schema": "vulcan.formal_tool_probe.v1",
+  "tlc_path": null
+}

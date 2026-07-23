@@ -7,8 +7,11 @@ evidence-backed API — and that API refuses incomplete / stub evidence.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from vulcan_continuum.qualification.readiness import (
@@ -18,6 +21,104 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 NO_CHAOS_DRILLS_BLOCKER_ID = "no_chaos_drills"
+CHAOS_PACKAGE_SCHEMA = "vulcan.qualification_evidence.v1"
+
+
+def verify_chaos_evidence_package(package_root: Path | str) -> dict[str, Any]:
+    """Verify hostile-workload drill evidence without clearing readiness."""
+    root = Path(package_root)
+    manifest_path = root / "MANIFEST.json"
+
+    def refuse(message: str, reason: str) -> None:
+        raise QualificationReadinessError(message, reason=reason, blockers=qualification_blockers())
+
+    if not manifest_path.is_file():
+        refuse("chaos evidence manifest not found", "chaos_manifest_missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise QualificationReadinessError(
+            "chaos evidence manifest is corrupt or unreadable",
+            reason="chaos_manifest_corrupt",
+            blockers=qualification_blockers(),
+        ) from exc
+    if not isinstance(manifest, dict) or manifest.get("schema") != CHAOS_PACKAGE_SCHEMA:
+        refuse("unsupported chaos evidence manifest", "chaos_manifest_schema")
+    if manifest.get("blocker_id") != NO_CHAOS_DRILLS_BLOCKER_ID:
+        refuse("chaos package is for the wrong blocker", "chaos_blocker_mismatch")
+    if manifest.get("qualified_claim") is not False:
+        refuse("chaos package must explicitly carry qualified_claim=false", "chaos_claim_inflation")
+    listed = manifest.get("files")
+    if not isinstance(listed, list) or not listed:
+        refuse("chaos evidence manifest must list files", "chaos_files_missing")
+    root_resolved = root.resolve()
+    actual: dict[str, str] = {}
+    for item in listed:
+        if not isinstance(item, dict):
+            refuse("chaos evidence file entry must be an object", "chaos_file_invalid")
+        relative = str(item.get("path", "")).strip()
+        path = root / relative
+        if (
+            not relative
+            or relative.startswith("/")
+            or ".." in Path(relative).parts
+            or path.is_symlink()
+            or not path.resolve().is_relative_to(root_resolved)
+            or not path.is_file()
+        ):
+            refuse(f"invalid or missing chaos evidence file: {relative!r}", "chaos_path_invalid")
+        if relative in actual:
+            refuse(f"duplicate chaos evidence file: {relative}", "chaos_file_duplicate")
+        digest = _sha256_file(path)
+        if len(str(item.get("sha256", ""))) != 64 or digest != str(item.get("sha256", "")).lower():
+            refuse(f"chaos evidence digest mismatch: {relative}", "chaos_digest_mismatch")
+        actual[relative] = digest
+    gate = manifest.get("clear_api_evidence")
+    if not isinstance(gate, dict):
+        refuse("chaos package lacks clear_api_evidence", "chaos_attestation_missing")
+    for key in ("ops_acceptance_attested", "independent_verifier_attested", "tamper_rejection_attested"):
+        if gate.get(key) is not True:
+            refuse(f"chaos package lacks {key}=true", "chaos_attestation_missing")
+    for key, suffix in (
+        ("drill_results_digest", "drill_results.json"),
+        ("policy_receipts_digest", "policy_receipts.json"),
+        ("independent_verifier_digest", "independent_verifier_report.json"),
+        ("tamper_probe_digest", "tamper_probe.json"),
+    ):
+        expected = str(gate.get(key, "")).strip().lower()
+        if not expected or expected not in [digest for path, digest in actual.items() if path.endswith(suffix)]:
+            refuse(f"chaos clear_api_evidence mismatch: {key}", "chaos_reference_invalid")
+    results_path = next((root / path for path in actual if path.endswith("drill_results.json")), None)
+    if results_path is None:
+        refuse("chaos drill results are missing", "chaos_results_missing")
+    try:
+        results = json.loads(results_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise QualificationReadinessError(
+            "chaos drill results are corrupt",
+            reason="chaos_results_corrupt",
+            blockers=qualification_blockers(),
+        ) from exc
+    if not isinstance(results, dict) or results.get("all_objectives_met") is not True or results.get("unauthorized_effects") is not False:
+        refuse("chaos package results do not satisfy the declared objectives", "chaos_objectives_incomplete")
+    return {
+        "package_root": str(root),
+        "manifest_path": str(manifest_path),
+        "file_count": len(actual),
+        "all_file_digests_verified": True,
+        "qualified_claim": False,
+        "blocker_id": NO_CHAOS_DRILLS_BLOCKER_ID,
+        "objectives_met": True,
+        "note": "local hostile-workload drill evidence verified; readiness remains blocked until production chaos acceptance is independent and enforced",
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -122,6 +223,14 @@ def clear_no_chaos_drills_with_evidence(
     acceptance_attested = bool(evidence.get("ops_acceptance_attested"))
     verifier_digest = str(evidence.get("independent_verifier_digest", "")).strip()
     incomplete_reasons: list[str] = []
+    package_root = str(evidence.get("package_root", "")).strip()
+    if package_root:
+        try:
+            package_report = verify_chaos_evidence_package(package_root)
+            if not package_report["all_file_digests_verified"]:
+                incomplete_reasons.append("chaos_package_not_verified")
+        except QualificationReadinessError as exc:
+            incomplete_reasons.append(f"chaos_package_invalid:{exc.reason}")
     if not drills:
         incomplete_reasons.append("no_drills_recorded")
     if not receipt_ids:

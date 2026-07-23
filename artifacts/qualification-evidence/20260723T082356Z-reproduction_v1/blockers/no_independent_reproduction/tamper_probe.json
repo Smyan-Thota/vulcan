@@ -1,0 +1,6 @@
+{
+  "error": "",
+  "qualified_claim": false,
+  "schema": "vulcan.reproduction_tamper_probe.v1",
+  "tampered_challenge_rejected": true
+}

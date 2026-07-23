@@ -1,0 +1,10 @@
+[vulcan-process-oracle]
+plan_id=plan-process-oracle-evidence-v1
+oracle_id=process.oracle.v1
+return_code=0
+timed_out=False
+--- stdout ---
+{"oracle_id": "process.oracle.v1", "passed": true}
+
+--- stderr ---
+

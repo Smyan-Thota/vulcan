@@ -1,0 +1,68 @@
+{
+  "blocker_id": "stub_oracle_only",
+  "blocker_status": {
+    "evidence_completeness_ungated": "not_started",
+    "formal_model_not_model_checked": "not_started",
+    "live_provider_keys_absent": "not_started",
+    "no_chaos_drills": "not_started",
+    "no_independent_reproduction": "not_started",
+    "stub_oracle_only": "evidence_recorded"
+  },
+  "clear_api_evidence": {
+    "execution_log_digest": "571876c328ffa946ec46a866c93b3e621a431109c08a3ab6898053c4516f8821",
+    "independent_oracle_attested": true,
+    "outside_boundary_digest": "ccbdd3221add8c8bb4ec44d4cd5060164dbb3d19a0cb159ad18f4dd58063ac44",
+    "verdict_digest": "a05b8d4373dc465bdc1e2d6eccced7ffbc391c394ffdd2fb066076965312b0ae"
+  },
+  "created_at": "2026-07-23T08:02:39Z",
+  "files": [
+    {
+      "path": "blockers/stub_oracle_only/README.md",
+      "role": "reproduction_instructions",
+      "sha256": "ec8800aa675c31a388eae4affd9e5cebd48ee3b554cedd146ac89d7c691e139b"
+    },
+    {
+      "path": "blockers/stub_oracle_only/boundary.json",
+      "role": "isolation_description",
+      "sha256": "ccbdd3221add8c8bb4ec44d4cd5060164dbb3d19a0cb159ad18f4dd58063ac44"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_artifacts/command.json",
+      "role": "structured_command_record",
+      "sha256": "f2194f1edc6fb812ee25832192a529b8e69c86f8e7b042715a5d1177e682ed9e"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_artifacts/oracle_execution.log",
+      "role": "oracle_execution_log",
+      "sha256": "571876c328ffa946ec46a866c93b3e621a431109c08a3ab6898053c4516f8821"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_artifacts/verdict.json",
+      "role": "independent_oracle_verdict",
+      "sha256": "a05b8d4373dc465bdc1e2d6eccced7ffbc391c394ffdd2fb066076965312b0ae"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_workspace/expected.json",
+      "role": "oracle_expected_state",
+      "sha256": "07f2b2ea96cc450e4b33a7d676cee66a6e81dff71a680ce1d4921b4ac76cf45c"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_workspace/independent_oracle.py",
+      "role": "oracle_command_outside_worker_boundary",
+      "sha256": "d2c3c131f417eff3632958bc86b6411cea6794ebc2d4aa037b0aa76e226bac23"
+    },
+    {
+      "path": "blockers/stub_oracle_only/worker_workspace/state.json",
+      "role": "worker_state_input",
+      "sha256": "07f2b2ea96cc450e4b33a7d676cee66a6e81dff71a680ce1d4921b4ac76cf45c"
+    }
+  ],
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "qualified_claim": false,
+  "repo_commit": "4e3cc487c9f49bd809d80423d3c601555ad0ec74",
+  "requirement_ids": [
+    "RPR-005",
+    "RPR-008"
+  ],
+  "schema": "vulcan.qualification_evidence.v1"
+}

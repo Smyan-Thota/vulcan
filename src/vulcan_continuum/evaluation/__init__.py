@@ -110,6 +110,27 @@ from vulcan_continuum.evaluation.reproduction import (
     refuse_unreproduced_core_claim_display,
     require_independent_reproduction_subset,
 )
+from vulcan_continuum.evaluation.reviewer_agreement import (
+    AGREEMENT_FIELDS,
+    EVL_W0_REQUIREMENT_ID,
+    ReviewerAgreementError,
+    ReviewerAgreementReport,
+    ReviewerLabel,
+    analyze_reviewer_agreement,
+    require_agreement_threshold,
+)
+from vulcan_continuum.evaluation.reviewer_packets import (
+    ALLOWED_REVIEW_LABELS,
+    REVIEW_PACKET_MANIFEST_SCHEMA,
+    REVIEW_PACKET_SCHEMA,
+    ReviewerPacket,
+    ReviewerPacketError,
+    ReviewerPacketItem,
+    create_reviewer_packet,
+    score_reviewer_submissions,
+    verify_reviewer_packet_set,
+    write_reviewer_packets,
+)
 from vulcan_continuum.evaluation.safety_bounds import (
     EVL009_REQUIREMENT_ID,
     RareSafetyBound,
@@ -135,6 +156,8 @@ from vulcan_continuum.evaluation.stratification import (
 )
 
 __all__ = [
+    "AGREEMENT_FIELDS",
+    "ALLOWED_REVIEW_LABELS",
     "EVL001_REQUIREMENT_ID",
     "EVL003_REQUIREMENT_ID",
     "EVL005_REQUIREMENT_ID",
@@ -151,6 +174,7 @@ __all__ = [
     "EVL016_REQUIREMENT_ID",
     "EVL017_REQUIREMENT_ID",
     "EVL018_REQUIREMENT_ID",
+    "EVL_W0_REQUIREMENT_ID",
     "AblationArm",
     "AblationError",
     "AnalysisPlan",
@@ -186,6 +210,14 @@ __all__ = [
     "RegisteredBaseState",
     "ReproductionError",
     "ReproductionPlan",
+    "ReviewerAgreementError",
+    "ReviewerAgreementReport",
+    "ReviewerLabel",
+    "ReviewerPacket",
+    "ReviewerPacketError",
+    "ReviewerPacketItem",
+    "REVIEW_PACKET_MANIFEST_SCHEMA",
+    "REVIEW_PACKET_SCHEMA",
     "ResultDirection",
     "SamplingDesign",
     "SamplingDesignError",
@@ -215,6 +247,7 @@ __all__ = [
     "require_causal_ablation_arm",
     "require_conservative_rare_safety_bound",
     "require_declared_analysis_plan",
+    "require_agreement_threshold",
     "require_explicit_sampling_design",
     "require_full_cost_latency_accounting",
     "require_independent_ablation_paths",
@@ -230,6 +263,11 @@ __all__ = [
     "require_separate_endpoint_values",
     "require_validated_model_judge",
     "run_continuum_experiment",
+    "analyze_reviewer_agreement",
+    "create_reviewer_packet",
+    "score_reviewer_submissions",
+    "verify_reviewer_packet_set",
+    "write_reviewer_packets",
     "stratification_from_metadata",
     "validate_hidden_set_access",
 ]

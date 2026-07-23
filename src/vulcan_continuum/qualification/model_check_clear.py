@@ -8,8 +8,11 @@ evidence in wave-0.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from vulcan_continuum.qualification.readiness import (
@@ -19,6 +22,91 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 FORMAL_MODEL_BLOCKER_ID = "formal_model_not_model_checked"
+FORMAL_PACKAGE_SCHEMA = "vulcan.qualification_evidence.v1"
+
+
+def verify_formal_model_evidence_package(package_root: Path | str) -> dict[str, Any]:
+    """Verify formal-model evidence structure without asserting a model check."""
+    root = Path(package_root)
+    manifest_path = root / "MANIFEST.json"
+
+    def refuse(message: str, reason: str) -> None:
+        raise QualificationReadinessError(message, reason=reason, blockers=qualification_blockers())
+
+    if not manifest_path.is_file():
+        refuse("formal evidence manifest not found", "formal_manifest_missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise QualificationReadinessError(
+            "formal evidence manifest is corrupt or unreadable",
+            reason="formal_manifest_corrupt",
+            blockers=qualification_blockers(),
+        ) from exc
+    if not isinstance(manifest, dict) or manifest.get("schema") != FORMAL_PACKAGE_SCHEMA:
+        refuse("unsupported formal evidence manifest", "formal_manifest_schema")
+    if manifest.get("blocker_id") != FORMAL_MODEL_BLOCKER_ID:
+        refuse("formal evidence package is for the wrong blocker", "formal_blocker_mismatch")
+    if manifest.get("qualified_claim") is not False:
+        refuse("formal package must explicitly carry qualified_claim=false", "formal_claim_inflation")
+    listed = manifest.get("files")
+    if not isinstance(listed, list) or not listed:
+        refuse("formal evidence manifest must list files", "formal_files_missing")
+    root_resolved = root.resolve()
+    actual: dict[str, str] = {}
+    for item in listed:
+        if not isinstance(item, dict):
+            refuse("formal evidence file entry must be an object", "formal_file_invalid")
+        relative = str(item.get("path", "")).strip()
+        path = root / relative
+        if (
+            not relative
+            or relative.startswith("/")
+            or ".." in Path(relative).parts
+            or path.is_symlink()
+            or not path.resolve().is_relative_to(root_resolved)
+            or not path.is_file()
+        ):
+            refuse(f"invalid or missing formal evidence file: {relative!r}", "formal_path_invalid")
+        if relative in actual:
+            refuse(f"duplicate formal evidence file: {relative}", "formal_file_duplicate")
+        digest = _sha256_file(path)
+        expected = str(item.get("sha256", "")).strip().lower()
+        if len(expected) != 64 or digest != expected:
+            refuse(f"formal evidence digest mismatch: {relative}", "formal_digest_mismatch")
+        actual[relative] = digest
+    gate = manifest.get("clear_api_evidence")
+    if not isinstance(gate, dict):
+        refuse("formal package lacks clear_api_evidence", "formal_attestation_missing")
+    for key, suffix in (
+        ("model_artifact_digest", "model/lifecycle_models.tla"),
+        ("tool_log_digest", "tool_probe.json"),
+        ("counterexample_bundle_digest", "counterexample_bundle.json"),
+    ):
+        expected = str(gate.get(key, "")).strip().lower()
+        if not expected or expected not in [digest for path, digest in actual.items() if path.endswith(suffix)]:
+            refuse(f"formal clear_api_evidence mismatch: {key}", "formal_reference_invalid")
+    toolchain = manifest.get("toolchain")
+    if not isinstance(toolchain, dict) or not isinstance(toolchain.get("model_checker_attested"), bool):
+        refuse("formal package lacks explicit model_checker_attested boolean", "formal_attestation_missing")
+    return {
+        "package_root": str(root),
+        "manifest_path": str(manifest_path),
+        "file_count": len(actual),
+        "all_file_digests_verified": True,
+        "qualified_claim": False,
+        "blocker_id": FORMAL_MODEL_BLOCKER_ID,
+        "toolchain_ready": bool(toolchain["model_checker_attested"]),
+        "note": "formal evidence structure verified; model-checker execution and proof scope remain explicit",
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -118,6 +206,16 @@ def clear_formal_model_with_evidence(
     checker_attested = bool(evidence.get("model_checker_attested"))
     counterexample_bundle = str(evidence.get("counterexample_bundle_digest", "")).strip()
     incomplete_reasons: list[str] = []
+    package_root = str(evidence.get("package_root", "")).strip()
+    if package_root:
+        try:
+            package_report = verify_formal_model_evidence_package(package_root)
+            if not package_report["all_file_digests_verified"]:
+                incomplete_reasons.append("formal_package_not_verified")
+            if not package_report["toolchain_ready"]:
+                incomplete_reasons.append("formal_toolchain_not_ready")
+        except QualificationReadinessError as exc:
+            incomplete_reasons.append(f"formal_package_invalid:{exc.reason}")
     if not runs:
         incomplete_reasons.append("no_model_check_runs_recorded")
     if not tool_log_digest:

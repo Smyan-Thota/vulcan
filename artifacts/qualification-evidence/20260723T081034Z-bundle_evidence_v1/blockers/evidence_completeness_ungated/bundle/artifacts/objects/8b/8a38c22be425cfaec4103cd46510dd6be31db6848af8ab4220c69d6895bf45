@@ -1,0 +1,1 @@
+{"gaps":[],"present_event_types":["evidence.completeness_scored","oracle.executed","policy.decision","repair.output.captured","trial.registered","trial.running","trial.sealed"],"required_count":9,"satisfied_count":9,"score":1.0,"total_event_count":7}

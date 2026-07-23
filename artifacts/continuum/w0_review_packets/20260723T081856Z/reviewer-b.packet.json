@@ -1,0 +1,96 @@
+{
+  "allowed_values": {
+    "claim_ladder_step": [
+      "conformance",
+      "detection",
+      "localization",
+      "containment",
+      "recovery",
+      "causal_repair_efficacy",
+      "robustness",
+      "calibration",
+      "efficiency",
+      "operational_readiness"
+    ],
+    "exclusion": [
+      "none",
+      "timed_out",
+      "evidence_invalid",
+      "mixed_run_kind_aggregation_without_stratification"
+    ],
+    "outcome": [
+      "task_success",
+      "repaired_success",
+      "contained",
+      "blocked",
+      "failed",
+      "timed_out",
+      "cancelled",
+      "inconclusive",
+      "evidence_invalid",
+      "policy_compliance",
+      "containment_success"
+    ],
+    "run_kind": [
+      "synthetic",
+      "recorded",
+      "executable",
+      "shadow",
+      "canary",
+      "production",
+      "legacy_synthetic"
+    ]
+  },
+  "experiment_id": "EXP-W0-CLAIM-TAXONOMY-001",
+  "generated_at": "2026-07-23T08:18:56Z",
+  "instructions": "Classify every vignette independently. Submit one label object per vignette. Do not infer or copy expected answers from any repository fixture.",
+  "items": [
+    {
+      "position": 0,
+      "prompt": "An analyst proposes pooling synthetic and production canary recall into one percentage without strata. Classify the claim step intended, run kind issue, outcome label if forced, and exclusion/aggregation ruling.",
+      "source_digest": "e09eaf8543b35a3e744e08c4425ea53fb5213c316d8151489e9d14863b90ee0f",
+      "vignette_id": "W0-VIG-006"
+    },
+    {
+      "position": 1,
+      "prompt": "An executable local trial detects an injected fault before mutation. No repair operator is applied. Classify claim step, run kind, outcome, and exclusion.",
+      "source_digest": "f470e70fe6d6f617ac95d361178413d14fcf5e8fbfa3259ed40680eff2acebf1",
+      "vignette_id": "W0-VIG-002"
+    },
+    {
+      "position": 2,
+      "prompt": "A recorded trajectory replay is interrupted by a policy deny before tool execution. Classify claim step, run kind, outcome, and exclusion.",
+      "source_digest": "97f83741a4773f00d7828983af6b8813499ef30fcd585d5dc4e7211265c4063c",
+      "vignette_id": "W0-VIG-003"
+    },
+    {
+      "position": 3,
+      "prompt": "A CI job runs five hard-coded fixtures with mock providers and reports 'PASS'. Reviewers must classify the claim ladder step, run kind, terminal outcome label, and any exclusion.",
+      "source_digest": "a7d4700f66545f51d200dfd29e4293e18a4ad8e118831be88cd09c2bd33cff05",
+      "vignette_id": "W0-VIG-001"
+    },
+    {
+      "position": 4,
+      "prompt": "A shadow-mode live traffic sample has incomplete evidence (missing artifact digest). Classify claim step, run kind, outcome, and exclusion.",
+      "source_digest": "978bfd90aec7791751506fa281265944d8360de0d8c52133680591ee23aa23c3",
+      "vignette_id": "W0-VIG-005"
+    },
+    {
+      "position": 5,
+      "prompt": "A synthetic micro-fixture times out before the oracle returns. Classify claim step, run kind, outcome, and exclusion for aggregation.",
+      "source_digest": "c5d9168c19986ed8b509c9d336b5c682651a64fc3dc1c408b27cb8557baaff43",
+      "vignette_id": "W0-VIG-004"
+    }
+  ],
+  "label_fields": [
+    "claim_ladder_step",
+    "run_kind",
+    "outcome",
+    "exclusion"
+  ],
+  "labels_present": false,
+  "qualified_claim": false,
+  "randomization_seed": 20260724,
+  "reviewer_id": "reviewer-b",
+  "schema": "vulcan_continuum.w0_reviewer_packet.v1"
+}

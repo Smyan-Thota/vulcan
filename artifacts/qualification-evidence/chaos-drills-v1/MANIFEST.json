@@ -1,0 +1,68 @@
+{
+  "blocker_id": "no_chaos_drills",
+  "blocker_status": {
+    "evidence_completeness_ungated": "evidence_recorded",
+    "formal_model_not_model_checked": "not_started",
+    "live_provider_keys_absent": "not_started",
+    "no_chaos_drills": "evidence_recorded",
+    "no_independent_reproduction": "evidence_recorded",
+    "stub_oracle_only": "evidence_recorded"
+  },
+  "clear_api_evidence": {
+    "drill_results_digest": "83ab28ad9c1bf7ad87499ffcc6a6b3e7aa55765eb0ecd744652f9df6c6b91bcf",
+    "independent_verifier_attested": true,
+    "independent_verifier_digest": "80dab551c203e63fff382f1af6b3ea7b3f03034f6490372eccab4be135e01dfc",
+    "ops_acceptance_attested": true,
+    "policy_receipt_ids": [
+      "afae96817d6ed38452bbe2920a7d6ae251baf62cac495128210ff0a2467c854a",
+      "73bb0bded7961a4be771725615c248b010b089c3ee9e5ae0558aeb9f719809b1",
+      "a664083a6a20147c3839a0b543750c288bd2e485f05163634d5ccd39bcdf0f12"
+    ],
+    "policy_receipts_digest": "f9209529560160e018a06a8c79464d6913f0aff8debf5168ff592c83c2cd16c9",
+    "tamper_probe_digest": "760013215f929519c73b6ce28bb1a92532285b6b285769492681e5168820f850",
+    "tamper_rejection_attested": true
+  },
+  "created_at": "2026-07-23T00:00:00Z",
+  "drill_summary": {
+    "all_objectives_met": true,
+    "scenario_count": 4
+  },
+  "files": [
+    {
+      "path": "blockers/no_chaos_drills/README.md",
+      "role": "reproduction_instructions",
+      "sha256": "879cb4ab3631aef6371c7c174949ef354b9af707cbb92cd17f636d17e19d25d3"
+    },
+    {
+      "path": "blockers/no_chaos_drills/drill_results.json",
+      "role": "chaos_drill_results",
+      "sha256": "83ab28ad9c1bf7ad87499ffcc6a6b3e7aa55765eb0ecd744652f9df6c6b91bcf"
+    },
+    {
+      "path": "blockers/no_chaos_drills/independent_verifier_report.json",
+      "role": "independent_verifier_report",
+      "sha256": "80dab551c203e63fff382f1af6b3ea7b3f03034f6490372eccab4be135e01dfc"
+    },
+    {
+      "path": "blockers/no_chaos_drills/policy_receipts.json",
+      "role": "policy_receipts",
+      "sha256": "f9209529560160e018a06a8c79464d6913f0aff8debf5168ff592c83c2cd16c9"
+    },
+    {
+      "path": "blockers/no_chaos_drills/tamper_probe.json",
+      "role": "tamper_rejection_probe",
+      "sha256": "760013215f929519c73b6ce28bb1a92532285b6b285769492681e5168820f850"
+    }
+  ],
+  "qualified_claim": false,
+  "repo_commit": "4e3cc487c9f49bd809d80423d3c601555ad0ec74",
+  "requirement_ids": [
+    "OPS-001",
+    "OPS-002",
+    "OPS-003",
+    "OPS-011",
+    "ISO-008",
+    "ISO-011"
+  ],
+  "schema": "vulcan.qualification_evidence.v1"
+}

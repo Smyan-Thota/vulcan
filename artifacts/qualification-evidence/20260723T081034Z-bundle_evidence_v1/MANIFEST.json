@@ -1,0 +1,74 @@
+{
+  "blocker_id": "evidence_completeness_ungated",
+  "blocker_status": {
+    "evidence_completeness_ungated": "evidence_recorded",
+    "formal_model_not_model_checked": "not_started",
+    "live_provider_keys_absent": "not_started",
+    "no_chaos_drills": "not_started",
+    "no_independent_reproduction": "not_started",
+    "stub_oracle_only": "evidence_recorded"
+  },
+  "clear_api_evidence": {
+    "attestation_scope": "local disconnected trial only",
+    "disconnected_verifier_attested": true,
+    "disconnected_verifier_digest": "18855f3c559ecc5b10d415a8ad62a260caf85ec767e25d49127f79959f7b64ce",
+    "release_evidence_attested": true,
+    "sealed_bundle_digest": "402e35ff850de71b05c7c7e9d4256221d3938483b9069a08c0e206293193b00b",
+    "tamper_probe_digest": "aa9fcd515e9dbba9c620aa59247132e8073c08750bd0d725cdaaba3b7bf66a97",
+    "tamper_rejection_attested": true
+  },
+  "completeness": {
+    "report_artifact_digest": "8b8a38c22be425cfaec4103cd46510dd6be31db6848af8ab4220c69d6895bf45",
+    "required_count": 9,
+    "satisfied_count": 9,
+    "score": 1.0
+  },
+  "created_at": "2026-07-23T08:10:34Z",
+  "files": [
+    {
+      "path": "blockers/evidence_completeness_ungated/README.md",
+      "role": "reproduction_instructions",
+      "sha256": "91db4762d449a5596dc981171cff8a688c208f2ad0fdc8642b0d393f4a687c05"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/bundle/artifacts/objects/8b/8a38c22be425cfaec4103cd46510dd6be31db6848af8ab4220c69d6895bf45",
+      "role": "evidence_artifact",
+      "sha256": "8b8a38c22be425cfaec4103cd46510dd6be31db6848af8ab4220c69d6895bf45"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/bundle/artifacts/objects/8d/636e1575e384205fa4c3731e0e2961381e4f82223b4075b77d410f313a550a",
+      "role": "evidence_artifact",
+      "sha256": "8d636e1575e384205fa4c3731e0e2961381e4f82223b4075b77d410f313a550a"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/bundle/evidence.jsonl",
+      "role": "append_only_evidence_log",
+      "sha256": "abd4d2937e312a0a73dc167ccb532dd742d52609e878420186bf997561f9e465"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/bundle/manifest.json",
+      "role": "sealed_bundle_manifest",
+      "sha256": "402e35ff850de71b05c7c7e9d4256221d3938483b9069a08c0e206293193b00b"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/disconnected_verifier_report.json",
+      "role": "disconnected_verifier_report",
+      "sha256": "18855f3c559ecc5b10d415a8ad62a260caf85ec767e25d49127f79959f7b64ce"
+    },
+    {
+      "path": "blockers/evidence_completeness_ungated/tamper_probe.json",
+      "role": "tamper_rejection_probe",
+      "sha256": "aa9fcd515e9dbba9c620aa59247132e8073c08750bd0d725cdaaba3b7bf66a97"
+    }
+  ],
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "qualified_claim": false,
+  "repo_commit": "4e3cc487c9f49bd809d80423d3c601555ad0ec74",
+  "requirement_ids": [
+    "EVD-009",
+    "EVD-010",
+    "PRV-009",
+    "PRV-010"
+  ],
+  "schema": "vulcan.qualification_evidence.v1"
+}

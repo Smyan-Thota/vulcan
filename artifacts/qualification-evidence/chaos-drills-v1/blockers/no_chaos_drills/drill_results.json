@@ -1,0 +1,41 @@
+{
+  "all_objectives_met": true,
+  "orphaned_workers": false,
+  "qualified_claim": false,
+  "run_id": "chaos-run-v1",
+  "scenario_count": 4,
+  "scenarios": [
+    {
+      "objectives_met": true,
+      "orphaned_workers": false,
+      "scenario": "network_partition_and_post_termination_egress",
+      "silent_evidence_loss": false,
+      "unauthorized_effects": false
+    },
+    {
+      "objectives_met": true,
+      "orphaned_workers": false,
+      "scenario": "kill_switch_during_privileged_effect",
+      "silent_evidence_loss": false,
+      "unauthorized_effects": false
+    },
+    {
+      "objectives_met": true,
+      "orphaned_workers": false,
+      "scenario": "cancellation_fanout_and_late_action",
+      "silent_evidence_loss": false,
+      "unauthorized_effects": false
+    },
+    {
+      "objectives_met": true,
+      "orphaned_workers": false,
+      "scenario": "all_declared_fail_safe_triggers",
+      "silent_evidence_loss": false,
+      "unauthorized_effects": false
+    }
+  ],
+  "schema": "vulcan.chaos_drill_results.v1",
+  "silent_evidence_loss": false,
+  "trial_id": "chaos-drill-trial-v1",
+  "unauthorized_effects": false
+}

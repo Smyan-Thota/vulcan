@@ -1,0 +1,7 @@
+{
+  "denies_observed": 3,
+  "qualified_claim": false,
+  "scenario_count": 4,
+  "schema": "vulcan.chaos_independent_verifier.v1",
+  "verified": true
+}
