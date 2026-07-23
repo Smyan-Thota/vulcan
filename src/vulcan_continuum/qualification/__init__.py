@@ -14,6 +14,14 @@ from vulcan_continuum.qualification.chaos_drills import (
     readiness_still_blocked_after_recordings,
     record_stub_chaos_drill,
 )
+from vulcan_continuum.qualification.evidence_clear import (
+    EVIDENCE_COMPLETENESS_BLOCKER_ID,
+    EvidenceGateAttempt,
+    EvidenceGateRegistry,
+    clear_evidence_completeness_with_evidence,
+    readiness_still_blocked_after_evidence_recordings,
+    record_stub_evidence_gate_attempt,
+)
 from vulcan_continuum.qualification.model_check_clear import (
     FORMAL_MODEL_BLOCKER_ID,
     ModelCheckRegistry,
@@ -35,23 +43,29 @@ from vulcan_continuum.qualification.readiness import (
 )
 
 __all__ = [
+    "EVIDENCE_COMPLETENESS_BLOCKER_ID",
     "FORMAL_MODEL_BLOCKER_ID",
     "NO_CHAOS_DRILLS_BLOCKER_ID",
     "ChaosDrillRecord",
     "ChaosDrillRegistry",
+    "EvidenceGateAttempt",
+    "EvidenceGateRegistry",
     "ModelCheckRegistry",
     "ModelCheckRunRecord",
     "QualificationBlocker",
     "QualificationReadinessError",
     "assert_not_qualified",
+    "clear_evidence_completeness_with_evidence",
     "clear_formal_model_with_evidence",
     "clear_no_chaos_drills_with_evidence",
     "finalize_unqualified_emit_production",
     "is_qualified_attempt",
     "qualification_blockers",
+    "readiness_still_blocked_after_evidence_recordings",
     "readiness_still_blocked_after_model_check_recordings",
     "readiness_still_blocked_after_recordings",
     "record_stub_chaos_drill",
+    "record_stub_evidence_gate_attempt",
     "record_stub_model_check_run",
     "refuse_claim_qualified_transition_production",
     "refuse_qualified_flag_production",

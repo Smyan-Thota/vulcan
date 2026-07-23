@@ -1,19 +1,19 @@
 # Continuum execution status
 
-Updated: 2026-07-23T06:23:40Z
+Updated: 2026-07-23T06:25:32Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-**Wave-0 IU complete** + qualification harden (ticks 29–35). Still **0 qualified**.
+**Wave-0 IU complete** + qualification harden (ticks 29–36). Still **0 qualified**.
 
 ## Active slice
-Tick 35 — PASS → formal model-check clear gate refuses stub evidence
+Tick 36 — PASS → evidence completeness clear gate refuses stub evidence
 
 ## Latest dual-agent result
-- parent implement: ModelCheckRegistry + clear_formal_model_with_evidence
-- vulcan-grok reviewer: PASS (27 scoped)
+- parent implement: EvidenceGateRegistry + clear_evidence_completeness_with_evidence
+- vulcan-grok reviewer: PASS
 
 ## Ledger snapshot
 - unimplemented: **0**
@@ -21,7 +21,7 @@ Tick 35 — PASS → formal model-check clear gate refuses stub evidence
 - qualified: **0**
 
 ## Next recommended slices
-1. Mirror clear gates for remaining blockers (evidence completeness, reproduction, oracle, live keys)
+1. Mirror clear gates for remaining blockers (reproduction, oracle, live keys)
 2. Clear blockers only with real evidence (live keys / TLC / chaos / sealed challenge)
 3. Keep dual-agent loop
 
@@ -34,7 +34,7 @@ Tick 35 — PASS → formal model-check clear gate refuses stub evidence
 - Public qualification package exposes `*_production` only for refuse/finalize/tree
 
 ## Blockers
-- Six static readiness blockers remain (all still present after tick 35)
+- Six static readiness blockers remain
 - Live provider keys absent
 - B-001 / B-002 model pin constraints
 
