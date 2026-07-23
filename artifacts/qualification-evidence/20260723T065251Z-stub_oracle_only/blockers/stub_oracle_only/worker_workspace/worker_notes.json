@@ -1,0 +1,8 @@
+{
+  "blocker_id": "stub_oracle_only",
+  "plan_id": "rpr-repair-add-001",
+  "worker_claim": "Repaired add(): changed return a*b to return a+b.",
+  "worker_writable_root_relative": "blockers/stub_oracle_only/worker_workspace",
+  "intervention_module": "intervention.py",
+  "note": "Worker narrative only. The pass/fail decision is owned by the independent oracle and predicate outside this writable root."
+}

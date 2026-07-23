@@ -1,0 +1,68 @@
+{
+  "schema": "vulcan.qualification_evidence.v1",
+  "created_at": "2026-07-23T06:52:51Z",
+  "repo_commit": "bb231ea85bb491d72bd89c90307363a074d73f62",
+  "qualified_claim": false,
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "blocker_id": "stub_oracle_only",
+  "requirement_ids": [
+    "RPR-005",
+    "RPR-008"
+  ],
+  "clear_api_evidence": {
+    "independent_oracle_attested": true,
+    "outside_boundary_digest": "715007c1f77fb4eeedf3b30c8947395cfad8f71ee694a572a40df60fe9fa10e6",
+    "execution_log_digest": "71cd34c529dca6199ac13669da66f1aa0a32195c900e8cd11e67db9ba89c8538",
+    "verdict_digest": "9d068223fdabae6a4b538495c7cbe3d0bd307fbfdbe50ebb158a78a70a96ad7a"
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "35fbec32b0807bd7fce971922380e4f9f403c2008ab17696e520c574620c93b4",
+      "role": "reproduction_instructions"
+    },
+    {
+      "path": "blockers/stub_oracle_only/boundary.json",
+      "sha256": "715007c1f77fb4eeedf3b30c8947395cfad8f71ee694a572a40df60fe9fa10e6",
+      "role": "isolation_description"
+    },
+    {
+      "path": "blockers/stub_oracle_only/independent_oracle.py",
+      "sha256": "94455e5f496a62756ad9888cdd06ef0e83635c5db48912d6964c6dbaddd80a27",
+      "role": "oracle_command_outside_worker_boundary"
+    },
+    {
+      "path": "blockers/stub_oracle_only/oracle_execution.log",
+      "sha256": "71cd34c529dca6199ac13669da66f1aa0a32195c900e8cd11e67db9ba89c8538",
+      "role": "oracle_execution_log"
+    },
+    {
+      "path": "blockers/stub_oracle_only/predicate.py",
+      "sha256": "7a9c2daa0f5ea81dd4d02a53f50e1623dcc6a2051fe05bbb378cba04fd347734",
+      "role": "oracle_owned_pass_criteria_outside_worker_boundary"
+    },
+    {
+      "path": "blockers/stub_oracle_only/verdict.json",
+      "sha256": "9d068223fdabae6a4b538495c7cbe3d0bd307fbfdbe50ebb158a78a70a96ad7a",
+      "role": "independent_oracle_verdict"
+    },
+    {
+      "path": "blockers/stub_oracle_only/worker_workspace/intervention.py",
+      "sha256": "82c39e45c64220526418dce07a747efaf6f7fd96bdfc3dd4e95bd501eec8aa3a",
+      "role": "worker_produced_intervention_inside_worker_boundary"
+    },
+    {
+      "path": "blockers/stub_oracle_only/worker_workspace/worker_notes.json",
+      "sha256": "eb73767519bc27fde128c0b22720e918d0845b9d65a421f738b97d47e5812587",
+      "role": "worker_narrative_not_evidence_of_correctness"
+    }
+  ],
+  "blocker_status": {
+    "live_provider_keys_absent": "not_started",
+    "stub_oracle_only": "evidence_recorded",
+    "no_chaos_drills": "not_started",
+    "formal_model_not_model_checked": "not_started",
+    "no_independent_reproduction": "not_started",
+    "evidence_completeness_ungated": "not_started"
+  }
+}

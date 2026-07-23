@@ -1,0 +1,10 @@
+oracle_id: independent-oracle.subprocess.v1
+plan_id: rpr-repair-add-001
+started_at: 2026-07-23T06:53:49.125477+00:00
+finished_at: 2026-07-23T06:53:49.205122+00:00
+command: /home/scott/long-run/self-repair-harness/.venv/bin/python3 artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/blockers/stub_oracle_only/predicate.py --intervention-dir /home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/blockers/stub_oracle_only/worker_workspace
+returncode: 0
+--- stdout ---
+{"predicate": "addition_semantics", "cases_run": 6, "passed": true, "failures": []}
+
+--- stderr ---

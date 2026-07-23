@@ -1,0 +1,30 @@
+{
+  "blocker_id": "stub_oracle_only",
+  "requirement_ids": [
+    "RPR-005",
+    "RPR-008"
+  ],
+  "worker_writable_root": {
+    "relative": "blockers/stub_oracle_only/worker_workspace",
+    "absolute": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/blockers/stub_oracle_only/worker_workspace",
+    "exists": true
+  },
+  "oracle_command": {
+    "relative": "blockers/stub_oracle_only/independent_oracle.py",
+    "absolute": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/blockers/stub_oracle_only/independent_oracle.py",
+    "outside_worker_writable_root": true,
+    "exists": true
+  },
+  "predicate": {
+    "relative": "blockers/stub_oracle_only/predicate.py",
+    "absolute": "/home/scott/long-run/self-repair-harness/artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/blockers/stub_oracle_only/predicate.py",
+    "outside_worker_writable_root": true,
+    "exists": true
+  },
+  "isolation": "The oracle and predicate are siblings of worker_workspace, not inside it. The oracle spawns a separate OS process (subprocess.run) that imports the worker-produced intervention by path and runs the oracle-owned predicate. The worker has no write path to the oracle, predicate, log, or verdict files.",
+  "network_policy": "default-deny; the oracle and predicate perform no network I/O.",
+  "runtime_user": "scott",
+  "runtime_host": "DESKTOP-MP55DCS",
+  "verdict_derivation": "verdict.passed is derived from the predicate subprocess return code (0 == pass). execution_status='executed' because the subprocess actually ran. hardcoded_success=false.",
+  "hardcoded_success": false
+}

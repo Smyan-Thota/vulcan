@@ -1,0 +1,11 @@
+{
+  "plan_id": "rpr-repair-add-001",
+  "execution_status": "executed",
+  "passed": true,
+  "oracle_id": "independent-oracle.subprocess.v1",
+  "returncode": 0,
+  "predicate_stdout": "{\"predicate\": \"addition_semantics\", \"cases_run\": 6, \"passed\": true, \"failures\": []}",
+  "notes": [
+    "subprocess executed oracle-owned predicate outside worker writable root"
+  ]
+}
