@@ -1,19 +1,18 @@
 # Continuum execution status
 
-Updated: 2026-07-23T07:13:56Z
+Updated: 2026-07-23T07:19:22Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-**Wave-0 IU complete** + qualification evidence (ticks 29–42). Still **0 qualified**.
+**PAUSED** — Wave-0 IU complete + qualification evidence. Still **0 qualified**.
 
 ## Active slice
-Tick 42 — land incomplete formal-model evidence package (honest probe; no fake TLC run)
+None — 15m continuum loop stopped by user request.
 
-## Latest dual-agent result
-- parent: digest-verify + commit formal incomplete package
-- prior grok PASS on evidence hygiene (tick 41 pattern)
+## Latest tip
+`72880e7` — incomplete formal-model evidence package landed; stub_oracle evidence package present.
 
 ## Ledger snapshot
 - unimplemented: **0**
@@ -21,23 +20,14 @@ Tick 42 — land incomplete formal-model evidence package (honest probe; no fake
 - qualified: **0**
 
 ## Evidence packages
-- `…/20260723T065251Z-stub_oracle_only/` — stub_oracle_only=`evidence_recorded`
-- `…/20260723T070907Z-formal_model_not_model_checked/` — formal=`incomplete` (no java/TLC; stub Spec)
+- `artifacts/qualification-evidence/20260723T065251Z-stub_oracle_only/` — stub_oracle_only=`evidence_recorded`
+- `artifacts/qualification-evidence/20260723T070907Z-formal_model_not_model_checked/` — formal=`incomplete`
 - Remaining not_started: live keys, chaos, reproduction, evidence completeness
 
-## Next recommended slices
-1. Fresh evidence agents for remaining blockers (or install Java+TLC then re-run formal)
-2. Do not remove wave0_stub_refuses_clear until digest verification is wired
-3. Keep dual-agent loop
-
-## Truthfulness invariants (do not regress)
-- Evidence packages ≠ qualified; wave0 clear APIs still refuse
-- Incomplete packages must not claim evidence_recorded
-- No secrets in evidence trees
-- Clear-gate inventory 1:1 with qualification_blockers()
-
-## Blockers
-- Six static readiness blockers remain (none cleared)
+## Next when resumed
+1. Fresh evidence agents via `planning/execution/LIVE_EVIDENCE_AGENT_BRIEF.md`
+2. Install Java+TLC/Apalache before re-running formal
+3. Do not remove `wave0_stub_refuses_clear` until digest verification is wired
 
 ## Loop
-15m continuum ticks re-armed from this STATUS.md
+**OFF** — `/tmp/vulcan_continuum_loop.sh` disabled; do not re-arm unless user asks.
