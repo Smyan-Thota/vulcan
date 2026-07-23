@@ -14,6 +14,12 @@ from vulcan_continuum.qualification.chaos_drills import (
     readiness_still_blocked_after_recordings,
     record_stub_chaos_drill,
 )
+from vulcan_continuum.qualification.clear_gate_inventory import (
+    CLEAR_GATE_INVENTORY,
+    ClearGateSpec,
+    assert_clear_gates_cover_readiness_blockers,
+    clear_gate_blocker_ids,
+)
 from vulcan_continuum.qualification.evidence_clear import (
     EVIDENCE_COMPLETENESS_BLOCKER_ID,
     EvidenceGateAttempt,
@@ -67,6 +73,8 @@ from vulcan_continuum.qualification.reproduction_clear import (
 )
 
 __all__ = [
+    "CLEAR_GATE_INVENTORY",
+    "ClearGateSpec",
     "EVIDENCE_COMPLETENESS_BLOCKER_ID",
     "FORMAL_MODEL_BLOCKER_ID",
     "INDEPENDENT_REPRODUCTION_BLOCKER_ID",
@@ -87,9 +95,11 @@ __all__ = [
     "QualificationReadinessError",
     "ReproductionAttempt",
     "ReproductionRegistry",
+    "assert_clear_gates_cover_readiness_blockers",
     "assert_not_qualified",
     "clear_evidence_completeness_with_evidence",
     "clear_formal_model_with_evidence",
+    "clear_gate_blocker_ids",
     "clear_independent_reproduction_with_evidence",
     "clear_live_provider_keys_with_evidence",
     "clear_no_chaos_drills_with_evidence",
