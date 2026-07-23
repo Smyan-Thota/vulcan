@@ -23,7 +23,7 @@ from vulcan_continuum.qualification.readiness import (
     qualification_blockers,
     refuse_claim_qualified_transition_production,
     refuse_qualified_flag_production,
-    refuse_qualified_in_tree,
+    refuse_qualified_in_tree_production,
 )
 
 __all__ = [
@@ -41,5 +41,5 @@ __all__ = [
     "record_stub_chaos_drill",
     "refuse_claim_qualified_transition_production",
     "refuse_qualified_flag_production",
-    "refuse_qualified_in_tree",
+    "refuse_qualified_in_tree_production",
 ]

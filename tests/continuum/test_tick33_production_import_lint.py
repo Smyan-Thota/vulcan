@@ -13,11 +13,13 @@ from vulcan_continuum.qualification import (
     finalize_unqualified_emit_production,
     refuse_claim_qualified_transition_production,
     refuse_qualified_flag_production,
+    refuse_qualified_in_tree_production,
 )
 from vulcan_continuum.qualification.readiness import (
     finalize_unqualified_emit,
     refuse_claim_qualified_transition,
     refuse_qualified_flag,
+    refuse_qualified_in_tree,
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +31,7 @@ _TEST_ONLY_NAMES = frozenset(
         "finalize_unqualified_emit",
         "refuse_claim_qualified_transition",
         "refuse_qualified_flag",
+        "refuse_qualified_in_tree",
     }
 )
 
@@ -50,6 +53,7 @@ _ALLOWED_PRODUCTION = frozenset(
         "finalize_unqualified_emit_production",
         "refuse_claim_qualified_transition_production",
         "refuse_qualified_flag_production",
+        "refuse_qualified_in_tree_production",
     }
 )
 
@@ -133,6 +137,8 @@ def test_production_wrappers_typeerror_on_blockers_kwarg() -> None:
             new_status=ClaimStatus.QUALIFIED,
             blockers=(),  # type: ignore[call-arg]
         )
+    with pytest.raises(TypeError):
+        refuse_qualified_in_tree_production({"a": 1}, blockers=())  # type: ignore[call-arg]
 
 
 def test_test_only_apis_still_reachable_via_readiness() -> None:
@@ -140,3 +146,4 @@ def test_test_only_apis_still_reachable_via_readiness() -> None:
     assert callable(refuse_qualified_flag)
     assert callable(finalize_unqualified_emit)
     assert callable(refuse_claim_qualified_transition)
+    assert callable(refuse_qualified_in_tree)

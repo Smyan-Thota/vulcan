@@ -249,7 +249,8 @@ def refuse_qualified_in_tree(
     """Recursively refuse ``qualified: True`` anywhere in nested emit trees.
 
     **Test-only bypass:** pass ``blockers=()`` only with
-    ``allow_empty_blockers_for_tests=True``.
+    ``allow_empty_blockers_for_tests=True``. Production callers must use
+    ``refuse_qualified_in_tree_production`` instead.
     """
     if isinstance(value, Mapping):
         refuse_qualified_flag(
@@ -363,6 +364,11 @@ def refuse_qualified_flag_production(
 ) -> None:
     """Production API: always uses live ``qualification_blockers()``; no caller bypass."""
     refuse_qualified_flag(payload, blockers=None)
+
+
+def refuse_qualified_in_tree_production(value: Any) -> None:
+    """Production API: recursively refuse qualified slips using live blockers only."""
+    refuse_qualified_in_tree(value, blockers=None)
 
 
 def finalize_unqualified_emit_production(

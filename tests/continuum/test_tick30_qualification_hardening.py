@@ -20,11 +20,11 @@ from vulcan_continuum.formal import build_default_lifecycle_model, require_indep
 from vulcan_continuum.foundry.access_policy import AccessPolicy, AccessSetKind
 from vulcan_continuum.foundry.benchmark_task import BenchmarkTask
 from vulcan_continuum.foundry.task_origin import TaskOriginKind
-from vulcan_continuum.qualification import (
-    QualificationReadinessError,
+from vulcan_continuum.qualification import QualificationReadinessError
+from vulcan_continuum.qualification.readiness import (
+    finalize_unqualified_emit,
     refuse_qualified_in_tree,
 )
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
 from vulcan_continuum.reporting import build_trial_report_card
 
 
