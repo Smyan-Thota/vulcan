@@ -7,7 +7,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping
 
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 FOR001_REQUIREMENT_ID = "FOR-001"
 FOR002_REQUIREMENT_ID = "FOR-002"
@@ -208,7 +208,7 @@ def require_independent_lifecycle_model(
             reason="empty_invariants",
             requirement_id=FOR001_REQUIREMENT_ID,
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR001_REQUIREMENT_ID,
             "model_id": parsed.model_id,
@@ -258,7 +258,7 @@ def require_minimum_lifecycle_coverage(
             reason="incomplete_coverage",
             requirement_id=FOR002_REQUIREMENT_ID,
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR002_REQUIREMENT_ID,
             "model_id": parsed.model_id,

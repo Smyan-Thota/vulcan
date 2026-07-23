@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 FOR006_REQUIREMENT_ID = "FOR-006"
 
@@ -94,7 +94,7 @@ def require_explicit_formal_limitations(
             proof_scope=str(limitations.get("proof_scope", "")),
         )
     )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR006_REQUIREMENT_ID,
             "model_id": parsed.model_id,
@@ -142,7 +142,7 @@ def refuse_model_proof_as_implementation_proof(
             + "; ".join(violations),
             reason="model_proof_overclaim",
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR006_REQUIREMENT_ID,
             "model_id": model_id,

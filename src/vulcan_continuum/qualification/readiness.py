@@ -115,16 +115,55 @@ _DEFAULT_BLOCKERS: tuple[QualificationBlocker, ...] = (
 )
 
 
+def _refuse_cleared_blocker_ids_bypass(
+    cleared_blocker_ids: Sequence[str],
+    *,
+    allow_cleared_blocker_ids_for_tests: bool,
+) -> None:
+    cleared = {b.strip() for b in cleared_blocker_ids if str(b).strip()}
+    if cleared and not allow_cleared_blocker_ids_for_tests:
+        raise QualificationReadinessError(
+            "refusing cleared_blocker_ids without evidence-backed clear API; "
+            "use allow_cleared_blocker_ids_for_tests=True for hermetic unit tests only",
+            reason="suspicious_cleared_blocker_ids_bypass",
+            blockers=tuple(_DEFAULT_BLOCKERS),
+        )
+
+
+def _resolve_blockers(
+    blockers: Sequence[QualificationBlocker] | None,
+    *,
+    allow_empty_blockers_for_tests: bool = False,
+) -> list[QualificationBlocker]:
+    """Resolve active blockers; fail closed on suspicious empty-list bypass."""
+    if blockers is None:
+        return qualification_blockers()
+    active = list(blockers)
+    if not active and not allow_empty_blockers_for_tests:
+        raise QualificationReadinessError(
+            "refusing suspicious empty blockers bypass; "
+            "use allow_empty_blockers_for_tests=True for hermetic unit tests only",
+            reason="suspicious_empty_blockers_bypass",
+            blockers=(),
+        )
+    return active
+
+
 def qualification_blockers(
     *,
     cleared_blocker_ids: Sequence[str] = (),
     extra_blockers: Sequence[QualificationBlocker] = (),
+    allow_cleared_blocker_ids_for_tests: bool = False,
 ) -> list[QualificationBlocker]:
     """Return structured blockers to ``qualified`` (machine-readable checklist).
 
     ``cleared_blocker_ids`` is only for hermetic unit tests of the empty-list
     path; production callers MUST NOT clear real blockers without evidence.
-    """
+  """
+    _refuse_cleared_blocker_ids_bypass(
+        cleared_blocker_ids,
+        allow_cleared_blocker_ids_for_tests=allow_cleared_blocker_ids_for_tests,
+    )
     cleared = {b.strip() for b in cleared_blocker_ids if str(b).strip()}
     blockers = [b for b in _DEFAULT_BLOCKERS if b.blocker_id not in cleared]
     blockers.extend(extra_blockers)
@@ -135,6 +174,7 @@ def assert_not_qualified(
     *,
     cleared_blocker_ids: Sequence[str] = (),
     extra_blockers: Sequence[QualificationBlocker] = (),
+    allow_cleared_blocker_ids_for_tests: bool = False,
 ) -> dict[str, Any]:
     """Assert the continuum is not ready to mark claims/requirements qualified.
 
@@ -144,6 +184,7 @@ def assert_not_qualified(
     blockers = qualification_blockers(
         cleared_blocker_ids=cleared_blocker_ids,
         extra_blockers=extra_blockers,
+        allow_cleared_blocker_ids_for_tests=allow_cleared_blocker_ids_for_tests,
     )
     payload = {
         "qualified": False,
@@ -165,13 +206,21 @@ def refuse_qualified_flag(
     payload: Mapping[str, Any] | None,
     *,
     blockers: Sequence[QualificationBlocker] | None = None,
+    allow_empty_blockers_for_tests: bool = False,
 ) -> None:
     """Refuse ``qualified`` attempts (or status qualified) while blockers remain.
 
     Loud fail-closed: truthy forms (``True``, ``1``, ``"true"``, ``"True"``)
     raise when blockers are non-empty — they are never silently coerced.
+
+    **Test-only bypass:** pass ``blockers=()`` only with
+    ``allow_empty_blockers_for_tests=True``. Production callers must use
+    ``refuse_qualified_flag_production`` instead.
     """
-    active = list(blockers) if blockers is not None else qualification_blockers()
+    active = _resolve_blockers(
+        blockers,
+        allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+    )
     if payload is None:
         return
     qualified_flag = payload.get("qualified")
@@ -195,15 +244,32 @@ def refuse_qualified_in_tree(
     value: Any,
     *,
     blockers: Sequence[QualificationBlocker] | None = None,
+    allow_empty_blockers_for_tests: bool = False,
 ) -> None:
-    """Recursively refuse ``qualified: True`` anywhere in nested emit trees."""
+    """Recursively refuse ``qualified: True`` anywhere in nested emit trees.
+
+    **Test-only bypass:** pass ``blockers=()`` only with
+    ``allow_empty_blockers_for_tests=True``.
+    """
     if isinstance(value, Mapping):
-        refuse_qualified_flag(value, blockers=blockers)
+        refuse_qualified_flag(
+            value,
+            blockers=blockers,
+            allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+        )
         for nested in value.values():
-            refuse_qualified_in_tree(nested, blockers=blockers)
+            refuse_qualified_in_tree(
+                nested,
+                blockers=blockers,
+                allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+            )
     elif isinstance(value, (list, tuple)):
         for item in value:
-            refuse_qualified_in_tree(item, blockers=blockers)
+            refuse_qualified_in_tree(
+                item,
+                blockers=blockers,
+                allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+            )
 
 
 def _force_unqualified_tree(value: Any) -> None:
@@ -225,6 +291,7 @@ def finalize_unqualified_emit(
     payload: Mapping[str, Any],
     *,
     blockers: Sequence[QualificationBlocker] | None = None,
+    allow_empty_blockers_for_tests: bool = False,
     status: str = "implemented_unqualified",
 ) -> dict[str, Any]:
     """Seal an emit payload: refuse qualified slips (top-level + nested), then force unqualified.
@@ -232,13 +299,25 @@ def finalize_unqualified_emit(
     Top-level ``qualified`` truthy attempts fail closed (raise) while blockers
     remain — they are not silently coerced to ``False``. Nested slips already
     raise via ``refuse_qualified_in_tree``.
+
+    **Test-only bypass:** pass ``blockers=()`` only with
+    ``allow_empty_blockers_for_tests=True``. Production callers must use
+    ``finalize_unqualified_emit_production`` instead.
     """
     result = dict(payload)
     # Loud fail-closed on top-level qualified / status=qualified attempts first.
-    refuse_qualified_flag(result, blockers=blockers)
+    refuse_qualified_flag(
+        result,
+        blockers=blockers,
+        allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+    )
     for key, value in result.items():
         if key != "qualified":
-            refuse_qualified_in_tree(value, blockers=blockers)
+            refuse_qualified_in_tree(
+                value,
+                blockers=blockers,
+                allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+            )
     result["qualified"] = False
     if str(result.get("status", "")).strip().lower() == _QUALIFIED_STATUS:
         result["status"] = status
@@ -252,15 +331,24 @@ def refuse_claim_qualified_transition(
     version: str,
     new_status: Any,
     blockers: Sequence[QualificationBlocker] | None = None,
+    allow_empty_blockers_for_tests: bool = False,
 ) -> None:
-    """Refuse flipping a claim to ``ClaimStatus.QUALIFIED`` without empty blockers."""
+    """Refuse flipping a claim to ``ClaimStatus.QUALIFIED`` without empty blockers.
+
+    **Test-only bypass:** pass ``blockers=()`` only with
+    ``allow_empty_blockers_for_tests=True``. Production callers must use
+    ``refuse_claim_qualified_transition_production`` instead.
+    """
     if hasattr(new_status, "value"):
         status_value = str(new_status.value).strip().lower()
     else:
         status_value = str(new_status).strip().lower()
     if status_value != _QUALIFIED_STATUS:
         return
-    active = list(blockers) if blockers is not None else qualification_blockers()
+    active = _resolve_blockers(
+        blockers,
+        allow_empty_blockers_for_tests=allow_empty_blockers_for_tests,
+    )
     if active:
         raise QualificationReadinessError(
             f"refusing ClaimStatus.QUALIFIED for {claim_id}@{version}: "
@@ -268,3 +356,36 @@ def refuse_claim_qualified_transition(
             reason="blockers_present",
             blockers=active,
         )
+
+
+def refuse_qualified_flag_production(
+    payload: Mapping[str, Any] | None,
+) -> None:
+    """Production API: always uses live ``qualification_blockers()``; no caller bypass."""
+    refuse_qualified_flag(payload, blockers=None)
+
+
+def finalize_unqualified_emit_production(
+    payload: Mapping[str, Any],
+    *,
+    status: str = "implemented_unqualified",
+) -> dict[str, Any]:
+    """Production API: seal emit payloads using live readiness blockers only."""
+    sealed = finalize_unqualified_emit(payload, blockers=None, status=status)
+    sealed.setdefault("status", status)
+    return sealed
+
+
+def refuse_claim_qualified_transition_production(
+    *,
+    claim_id: str,
+    version: str,
+    new_status: Any,
+) -> None:
+    """Production API: refuse QUALIFIED transitions using live readiness blockers only."""
+    refuse_claim_qualified_transition(
+        claim_id=claim_id,
+        version=version,
+        new_status=new_status,
+        blockers=None,
+    )

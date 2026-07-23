@@ -124,7 +124,7 @@ from vulcan_continuum.foundry.production_review import (
     refuse_production_case_without_review,
     require_production_derivation_review,
 )
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 
 class ContinuumExperimentError(ValueError):
@@ -210,7 +210,7 @@ class ContinuumExperiment:
         }
         if "bnm010" in bnm_payload:
             self._registered_gates[BNM010_REQUIREMENT_ID] = bnm_payload["bnm010"]
-        return finalize_unqualified_emit(
+        return finalize_unqualified_emit_production(
             {
                 "experiment_id": reg.experiment_id,
                 "registered": True,
@@ -353,7 +353,7 @@ class ContinuumExperiment:
 
         report["qualified"] = False
         report["status"] = "implemented_unqualified"
-        return finalize_unqualified_emit(report)
+        return finalize_unqualified_emit_production(report)
 
     def _apply_claim_governance_gates(self) -> dict[str, Any]:
         """CLM-005/006/008/009 gates; required unless allow_without_claim_governance."""
@@ -569,7 +569,7 @@ def run_continuum_experiment(experiment: ContinuumExperiment) -> dict[str, Any]:
     registration = experiment.register()
     experiment.inspect_outcomes()
     report = experiment.build_report()
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "registration": registration,
             "report": report,

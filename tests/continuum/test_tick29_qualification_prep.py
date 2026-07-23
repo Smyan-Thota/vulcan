@@ -474,5 +474,10 @@ def test_empty_blockers_allow_qualified_transition_in_hermetic_test() -> None:
         version="1.0.0",
         new_status=ClaimStatus.QUALIFIED,
         blockers=(),
+        allow_empty_blockers_for_tests=True,
     )
-    refuse_qualified_flag({"qualified": True}, blockers=())
+    refuse_qualified_flag(
+        {"qualified": True},
+        blockers=(),
+        allow_empty_blockers_for_tests=True,
+    )

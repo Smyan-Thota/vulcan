@@ -1,19 +1,19 @@
 # Continuum execution status
 
-Updated: 2026-07-22T14:43:15Z
+Updated: 2026-07-23T06:13:22Z
 
 ## Branch
 `feature/vulcan-continuum-wave0` (local only — do not push unless authorized)
 
 ## Current phase
-**Wave-0 IU complete** + qualification harden (ticks 29–31). Still **0 qualified**.
+**Wave-0 IU complete** + qualification harden (ticks 29–32). Still **0 qualified**.
 
 ## Active slice
-Tick 31 — PASS review → loud top-level QUALIFIED refuse, Claim.model_construct guard, chaos registry stub
+Tick 32 — PASS review → production wrappers forbid empty `blockers=[]` bypass
 
 ## Latest dual-agent result
-- vulcan-grok implementer: is_qualified_attempt, model_construct override, chaos_drills stub
-- vulcan-composer reviewer: PASS (29 scoped); strengthen-only; blockers uncleared
+- vulcan-composer WIP (paused) + parent finish: production wrappers + tests fixed
+- vulcan-grok reviewer: PASS (29 scoped); strengthen-only
 
 ## Ledger snapshot
 - unimplemented: **0**
@@ -22,15 +22,15 @@ Tick 31 — PASS review → loud top-level QUALIFIED refuse, Claim.model_constru
 
 ## Next recommended slices
 1. Clear readiness blockers with real evidence (live keys, chaos, model-check, reproduction)
-2. Production wrappers that forbid empty `blockers=[]` overrides
-3. Keep dual-agent loop — or pause if user prefers
+2. AST/import lint locking hot paths to `*_production` APIs
+3. Drop test-only refuse/finalize from public `__all__` (or rename clearly)
+4. Keep dual-agent loop for qualification deepen
 
 ## Truthfulness invariants (do not regress)
 - No silent live→recorded fallback
 - No fabricated exact replay
-- Top-level qualified truthy forms raise (not coerce)
+- Empty blockers=[] without test flag → refuse
 - Suite PASS ≠ qualified
-- Chaos recordings ≠ cleared no_chaos_drills
 - Legacy F1–F5 = legacy-v0.1 only
 
 ## Blockers
@@ -39,4 +39,4 @@ Tick 31 — PASS review → loud top-level QUALIFIED refuse, Claim.model_constru
 - B-001 / B-002 model pin constraints
 
 ## Loop
-15m continuum ticks continue from this STATUS.md
+15m continuum ticks re-armed from this STATUS.md

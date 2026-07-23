@@ -24,7 +24,7 @@ from vulcan_continuum.evidence.observer_effect import (
 )
 from vulcan_continuum.qualification.readiness import (
     QualificationReadinessError,
-    refuse_claim_qualified_transition,
+    refuse_claim_qualified_transition_production,
 )
 
 CLAIM_REGISTRY_SCHEMA = "vulcan_continuum.claim_registry.v1"
@@ -105,7 +105,7 @@ class Claim(BaseModel):
     def _refuse_qualified_status_without_readiness(self) -> Claim:
         """Fail closed on direct Claim construction bypassing ClaimRegistry gates."""
         try:
-            refuse_claim_qualified_transition(
+            refuse_claim_qualified_transition_production(
                 claim_id=self.claim_id,
                 version=self.version,
                 new_status=self.status,
@@ -132,7 +132,7 @@ class Claim(BaseModel):
         claim_id = str(values.get("claim_id", "") or "<unknown>")
         version = str(values.get("version", "") or "<unknown>")
         try:
-            refuse_claim_qualified_transition(
+            refuse_claim_qualified_transition_production(
                 claim_id=claim_id,
                 version=version,
                 new_status=status,
@@ -154,7 +154,7 @@ class ClaimRegistry:
             raise ClaimValidationError(
                 f"claim {claim.claim_id}@{claim.version} already registered"
             )
-        refuse_claim_qualified_transition(
+        refuse_claim_qualified_transition_production(
             claim_id=claim.claim_id,
             version=claim.version,
             new_status=claim.status,
@@ -170,7 +170,7 @@ class ClaimRegistry:
         existing = self._claims.get(key)
         if existing is None:
             raise ClaimValidationError(f"claim {claim_id}@{version} is not registered")
-        refuse_claim_qualified_transition(
+        refuse_claim_qualified_transition_production(
             claim_id=claim_id,
             version=version,
             new_status=status,

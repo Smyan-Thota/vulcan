@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 FOR005_REQUIREMENT_ID = "FOR-005"
 
@@ -91,7 +91,7 @@ def require_assurance_case_linkage(
             f"FOR-005 missing assurance links: {missing}",
             reason="incomplete_linkage",
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR005_REQUIREMENT_ID,
             "case_id": parsed.case_id,

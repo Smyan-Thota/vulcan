@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Mapping
 
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 FOR003_REQUIREMENT_ID = "FOR-003"
 
@@ -104,7 +104,7 @@ def register_counterexample_regression(
             reason="pending_feasibility",
         )
     if parsed.feasibility is RegressionFeasibility.FEASIBLE:
-        return finalize_unqualified_emit(
+        return finalize_unqualified_emit_production(
             {
                 "requirement_id": FOR003_REQUIREMENT_ID,
                 "counterexample_id": parsed.counterexample_id,
@@ -113,7 +113,7 @@ def register_counterexample_regression(
                 "qualified": False,
             }
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": FOR003_REQUIREMENT_ID,
             "counterexample_id": parsed.counterexample_id,

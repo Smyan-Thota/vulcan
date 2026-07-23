@@ -41,7 +41,7 @@ from vulcan_continuum.trial_visibility import (
     VisibleTrialRecord,
     require_visible_non_success_trials,
 )
-from vulcan_continuum.qualification.readiness import finalize_unqualified_emit
+from vulcan_continuum.qualification.readiness import finalize_unqualified_emit_production
 
 _STRENGTH_ORDER: dict[ClaimStrength, int] = {
     ClaimStrength.ANECDOTE: 0,
@@ -171,7 +171,7 @@ def apply_governed_material_dependency_change(
         before=request.before,
         after=request.after,
     )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
             "claim_id": updated.claim_id,
@@ -200,7 +200,7 @@ def enforce_trial_visibility_for_aggregation(
             claim=claim,
             displaying_new_results=displaying_new_results,
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             **visibility,
             "claim_checked": claim is not None,
@@ -224,7 +224,7 @@ def consult_emergency_for_claim_strength(
         else ClaimStrength(str(requested_strength).strip().lower())
     )
     if _STRENGTH_ORDER[strength] <= _STRENGTH_ORDER[ClaimStrength.OPERATIONAL]:
-        return finalize_unqualified_emit(
+        return finalize_unqualified_emit_production(
             {
                 "requirement_id": CLM008_REQUIREMENT_ID,
                 "requested_strength": strength.value,
@@ -264,7 +264,7 @@ def consult_emergency_for_claim_strength(
             f"{match.authorized_claim_strength.value} but {strength.value} was requested",
             reason="exceeds_authorized_strength",
         )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_id": CLM008_REQUIREMENT_ID,
             "requested_strength": strength.value,
@@ -331,7 +331,7 @@ def transition_claim_status_with_correction(
         replacement_claim_version=replacement_version,
         recorded_at=recorded_at,
     )
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "requirement_ids": [CLM005_REQUIREMENT_ID, CLM009_REQUIREMENT_ID],
             "claim_id": updated.claim_id,
@@ -366,7 +366,7 @@ def build_claim_governance_report(
                 requirement_id=CLM005_REQUIREMENT_ID,
             )
         claims = [claim]
-    return finalize_unqualified_emit(
+    return finalize_unqualified_emit_production(
         {
             "schema": "vulcan_continuum.claim_governance_report.v1",
             "requirement_ids": [
