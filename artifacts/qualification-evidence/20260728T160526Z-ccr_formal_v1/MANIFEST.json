@@ -1,0 +1,53 @@
+{
+  "schema": "vulcan.qualification_evidence.v1",
+  "created_at": "2026-07-28T16:05:26Z",
+  "repo_commit": "44634be27fccf335e56e6e5a0d4a0bcb2ad16628",
+  "qualified_claim": false,
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "blocker_id": "formal_model_not_model_checked",
+  "requirement_ids": [
+    "FOR-001",
+    "FOR-002",
+    "FOR-006"
+  ],
+  "clear_api_evidence": {
+    "tool_log_digest": "c61be331a095ced2b624855943566c59bc0206567c94c5f0caed655ed77356f6",
+    "model_checker_attested": true,
+    "counterexample_bundle_digest": ""
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "5bba9f645edcebc194732b3e232fa3e4a66ddd298a662bf9cc100f7115602842",
+      "role": "package_readme"
+    },
+    {
+      "path": "tool_version.txt",
+      "sha256": "6116e94d7c2a12a622f68fa3c715d5bb10315f81c312ab7b4779881663e6caa5",
+      "role": "tool_version_record"
+    },
+    {
+      "path": "model_check.log",
+      "sha256": "c61be331a095ced2b624855943566c59bc0206567c94c5f0caed655ed77356f6",
+      "role": "model_checker_tool_log"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/ccr_lifecycle.tla",
+      "sha256": "47ec808d883636256145968ae92aeea42e29524023bb3e448877dd7c71709e47",
+      "role": "model_checked_spec"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/ccr_lifecycle.cfg",
+      "sha256": "2c1d0421fa513badfd4035ea89ca707db443acba4ad6605afd67cc5b6b47b084",
+      "role": "model_checker_config"
+    }
+  ],
+  "blocker_status": {
+    "live_provider_keys_absent": "not_started",
+    "stub_oracle_only": "evidence_recorded",
+    "no_chaos_drills": "not_started",
+    "formal_model_not_model_checked": "evidence_recorded",
+    "no_independent_reproduction": "not_started",
+    "evidence_completeness_ungated": "not_started"
+  }
+}
