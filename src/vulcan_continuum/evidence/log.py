@@ -167,7 +167,10 @@ class EvidenceLog:
             handle.write(line)
 
     def _load(self) -> None:
-        text = self.path.read_text(encoding="utf-8")
+        try:
+            text = self.path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise EvidenceLogError(f"evidence log unreadable: {self.path}") from exc
         if not text.strip():
             return
         records: list[EvidenceRecord] = []

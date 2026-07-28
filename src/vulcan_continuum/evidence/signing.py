@@ -25,6 +25,7 @@ class SignatureStatus(str, Enum):
 
 class SignatureAlgorithm(str, Enum):
     HMAC_SHA256 = "hmac-sha256"
+    ED25519 = "ed25519"
 
 
 class BundleSignature(BaseModel):
@@ -54,8 +55,12 @@ class BundleSignature(BaseModel):
     @classmethod
     def _hex_sig(cls, value: str) -> str:
         lowered = value.lower()
-        if len(lowered) != 64 or any(c not in "0123456789abcdef" for c in lowered):
-            raise ValueError("signature_hex must be 64-char lowercase hex")
+        if len(lowered) not in (64, 128) or any(
+            c not in "0123456789abcdef" for c in lowered
+        ):
+            raise ValueError(
+                "signature_hex must be 64 or 128 lowercase hex chars"
+            )
         return lowered
 
 

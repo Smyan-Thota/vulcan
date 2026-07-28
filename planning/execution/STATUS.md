@@ -38,3 +38,35 @@ Reviewer-label validation, blinded randomized packet generation, and pairwise ag
 
 ## Loop
 **OFF** — `/tmp/vulcan_continuum_loop.sh` disabled; do not re-arm unless user asks.
+
+## 2026-07-27 — CCR landed
+
+Certified Causal Replay (CCR) is implemented and verified: every agent run can
+be sealed into a signed (Ed25519), tamper-evident bundle that is also a
+deterministic full-environment replay tape; a counterfactual fork engine
+computes causal blame via drop-interventions; a pure-Python LTLf oracle judges
+temporal properties as an independent process; chaos drills are judged by those
+formal properties; and an anytime-valid sequential statistics gate certifies
+claims only when the bound crosses. Demo: `bash scripts/run_ccr_demo.sh`.
+Decision record: `docs/adr/0001-certified-causal-replay.md`. Vocabulary and
+module map: `CONTEXT.md` (repo root).
+
+What CCR does **not** clear — the six readiness blockers stand unchanged:
+
+- **B-003 / live providers** — no live model provider credentials; CCR records
+  and replays from recordings, it does not exercise a live model.
+- **OS-enforced oracle isolation** — CCR's oracle boundary is process-level,
+  not an OS-level sandbox (microVM/container).
+- **Production chaos acceptance** — chaos drills run locally; no independently
+  operated chaos program has accepted them.
+- **Real TLC run** — the formal toolchain probe records TLA+ source and tool
+  availability but no model-checker execution has occurred.
+- **Independent-lab reproduction** — reproduction evidence is local fixture
+  work, not an independently governed external lab.
+- **Human reviewer labels** — blinded reviewer packets exist but no two human
+  reviewers have submitted labels; reviewer agreement is unexecuted.
+
+CCR's own honest limits: exact replay proves harness/environment determinism,
+not model determinism (model responses are replayed from recordings, labeled);
+process-level isolation is not OS-level isolation. These limits do not retire
+any blocker above.

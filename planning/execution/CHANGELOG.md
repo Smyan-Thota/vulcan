@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 2026-07-27 — Certified Causal Replay (CCR) landed
+
+- Added the full CCR module set under `src/vulcan_continuum/ccr/`:
+  `tape.py`, `snapshot.py`, `recorder.py`, `replayer.py`, `proof_bundle.py`,
+  `ed25519_signing.py`, `certified_verify.py`, `interventions.py`,
+  `fork_engine.py`, `attribution.py`, `ltl.py`, `properties.py`, `chaos.py`,
+  `campaign.py`, `stats.py`, `report.py`.
+- Refreshed `src/vulcan_continuum/ccr/__init__.py` to re-export every public
+  CCR name from one import path.
+- Added CCR scripts under `scripts/`: `ccr_record.py`, `ccr_verify.py`,
+  `ccr_ltl_oracle.py`, `run_ccr_chaos_campaign.py`, and `run_ccr_demo.sh`
+  (end-to-end demo: record, verify, attribute, campaign, report).
+- Added CCR tests under `tests/continuum/ccr/` covering tape models, snapshots,
+  recorder, replayer, proof bundles, Ed25519 signing, certified verify,
+  interventions, fork engine, attribution, attribution bundles, LTLf,
+  properties, chaos, campaign, stats, report, CLI cleanroom, process oracle,
+  and loader hardening; full suite green at 1043 tests (exit 0, 0 failures).
+- Added `docs/adr/0001-certified-causal-replay.md` (decision record) and
+  `CONTEXT.md` (repo root glossary + module/script map).
+- Appended a dated CCR section to `planning/execution/STATUS.md` stating what
+  CCR does and does not clear; the six readiness blockers stand unchanged.
+- Qualification impact: CCR is `implemented_unqualified` infrastructure; no
+  requirement is marked `qualified` by this landing.
+
 ## 2026-07-23 — Decision milestone D-004: ledger reconciliation
 
 - Reconciled the authoritative requirement population to 186 unique IDs.

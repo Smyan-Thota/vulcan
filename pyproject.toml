@@ -9,6 +9,7 @@ description = "Local-first self-repairing agent observability harness"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+  "cryptography>=49.0.0",
   "jsonschema>=4.22.0",
   "pydantic>=2.7.0",
 ]
@@ -54,3 +55,8 @@ addopts = "-q"
 
 [tool.uv]
 package = true
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.161.8",
+]
