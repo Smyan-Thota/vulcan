@@ -1,0 +1,39 @@
+name: nightly-live
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  live-heal-campaign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Setup uv
+        uses: astral-sh/setup-uv@d8db0a86d3d88f3017a4e6b8a1e2b234e7a0a1b5 # v4.0.0
+      - name: Sync dev dependencies
+        run: uv sync --dev
+      - name: Run live heal campaign
+        env:
+          CSR_LLM_API_KEY: ${{ secrets.CSR_LLM_API_KEY }}
+          CSR_LLM_BASE_URL: ${{ secrets.CSR_LLM_BASE_URL }}
+          CSR_LLM_MODEL: ${{ secrets.CSR_LLM_MODEL }}
+        run: |
+          set +e
+          uv run python scripts/run_live_heal_campaign.py --out artifacts/qualification-evidence --n 3 --seed 20260729
+          status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::notice::No live LLM key configured (script exited 3). Nightly campaign skipped and treated as success."
+            exit 0
+          fi
+          exit "$status"
+      - name: Upload qualification evidence
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: qualification-evidence
+          path: artifacts/qualification-evidence/
+          if-no-files-found: ignore
+          retention-days: 30

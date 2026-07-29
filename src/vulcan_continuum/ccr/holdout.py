@@ -20,9 +20,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from vulcan_continuum.ccr.sandbox import SandboxSpec, run_sandboxed
 from vulcan_continuum.ccr.tape import CcrError
 
 HIDDEN_TESTS: dict[str, str] = {
@@ -39,15 +41,37 @@ def test_increment_hidden(value):
 _HOLDOUT_TEST_FILENAME = "test_hidden_holdout.py"
 _PYTEST_TIMEOUT_SEC = 120
 _VERSION_SUFFIX = re.compile(r"_v\d+$")
+_ISOLATION_ENV = "CCR_ORACLE_ISOLATION"
 
 
 class HoldoutVerdict(BaseModel):
-    """Outcome of the hidden holdout oracle for one workspace."""
+    """Outcome of the hidden holdout oracle for one workspace.
+
+    ``isolation`` records how the pytest run executed (``"process"`` or
+    ``"container"``) so evidence can never claim isolation it did not have.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     passed: bool
     hidden_tests_digest: str
+    isolation: Literal["process", "container"] = "process"
+
+
+def _isolation_mode() -> Literal["process", "container"]:
+    """Read CCR_ORACLE_ISOLATION at call time and fail closed on unknown values.
+
+    Read on every call (not at import time) so tests can flip it with
+    ``monkeypatch.setenv``. Allowed values are ``"process"`` and ``"container"``;
+    anything else raises :class:`CcrError`.
+    """
+    value = os.environ.get(_ISOLATION_ENV, "process")
+    if value not in ("process", "container"):
+        raise CcrError(
+            f"holdout oracle: unsupported isolation mode {value!r} "
+            f"(CCR_ORACLE_ISOLATION must be 'process' or 'container')"
+        )
+    return value  # type: ignore[return-value]
 
 
 def _normalize_fixture_id(fixture_id: str) -> str:
@@ -90,7 +114,13 @@ def run_holdout_oracle(fixture_root: Path, workspace: Path) -> HoldoutVerdict:
             f"holdout oracle: pristine tests dir not found: {pristine_tests}"
         )
 
-    with tempfile.TemporaryDirectory(prefix="holdout-") as tmp:
+    # Create the temp copy as a sibling of the workspace (not in the system temp)
+    # so that in container mode the copy lives on a path the container runtime
+    # can bind-mount: the workspace is already on a mountable location for the
+    # caller, and its parent is too. The input workspace is never mutated.
+    with tempfile.TemporaryDirectory(
+        prefix="holdout-", dir=str(workspace.resolve().parent)
+    ) as tmp:
         copy_root = Path(tmp) / "ws"
         shutil.copytree(workspace, copy_root)
 
@@ -103,24 +133,41 @@ def run_holdout_oracle(fixture_root: Path, workspace: Path) -> HoldoutVerdict:
             hidden_content, encoding="utf-8"
         )
 
-        env = {
-            **os.environ,
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "PYTHONPATH": "src",
-        }
-        try:
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q", "tests/"],
-                cwd=str(copy_root),
-                env=env,
-                shell=False,
-                capture_output=True,
-                text=True,
-                timeout=_PYTEST_TIMEOUT_SEC,
+        mode = _isolation_mode()
+        if mode == "container":
+            spec = SandboxSpec(
+                workspace=copy_root,
+                command=("python", "-m", "pytest", "-q", "tests/"),
+                timeout_s=_PYTEST_TIMEOUT_SEC,
+                env=(("PYTHONPATH", "src"),),
             )
-        except subprocess.TimeoutExpired:
-            return HoldoutVerdict(passed=False, hidden_tests_digest=hidden_digest)
+            result = run_sandboxed(spec)
+            passed = result.exit_code == 0
+        else:
+            env = {
+                **os.environ,
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONPATH": "src",
+            }
+            try:
+                result = subprocess.run(
+                    [sys.executable, "-m", "pytest", "-q", "tests/"],
+                    cwd=str(copy_root),
+                    env=env,
+                    shell=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=_PYTEST_TIMEOUT_SEC,
+                )
+            except subprocess.TimeoutExpired:
+                return HoldoutVerdict(
+                    passed=False,
+                    hidden_tests_digest=hidden_digest,
+                    isolation="process",
+                )
 
-        passed = result.returncode == 0
+            passed = result.returncode == 0
 
-    return HoldoutVerdict(passed=passed, hidden_tests_digest=hidden_digest)
+    return HoldoutVerdict(
+        passed=passed, hidden_tests_digest=hidden_digest, isolation=mode
+    )

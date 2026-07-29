@@ -1,0 +1,12 @@
+{
+  "accepted": 1,
+  "base_url_host": "https://opencode.ai",
+  "eprocess_final_e": 1.8,
+  "model": "glm-5.2",
+  "proposer_id_counts": {
+    "abstained": 1,
+    "live_llm_v1": 1
+  },
+  "schema": "vulcan.live_smoke.v1",
+  "total": 2
+}

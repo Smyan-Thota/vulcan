@@ -1,0 +1,123 @@
+[oracle-isolation-evidence] container-mode transcript
+
+=== oracle run ===
+runtime: docker
+isolation: container
+argv: ['docker', 'run', '--rm', '--network', 'none', '--read-only', '--security-opt', 'no-new-privileges', '--cap-drop', 'ALL', '--cap-add', 'DAC_OVERRIDE', '--tmpfs', '/tmp:rw,nosuid,nodev,size=64m', '--workdir', '/workspace', '-e', 'PYTHONDONTWRITEBYTECODE=1', '-e', 'PYTHONPATH=src', '-v', '/Users/smyanthota/Desktop/personal/vulcan/.ccr-basetemp/oracle_isolation_evidence/ws:/workspace:rw', '-v', '/Users/smyanthota/Desktop/personal/vulcan/fixtures/f3_test_failure:/fixture:ro', 'vulcan-ccr-oracle:1', 'python', '/fixture/oracle.py', '/workspace']
+exit_code: 1
+verdict_passed: False
+--- stdout ---
+{"oracle_passed": false}
+
+--- stderr ---
+
+
+=== holdout run ===
+runtime: docker
+isolation: container
+argv: ['docker', 'run', '--rm', '--network', 'none', '--read-only', '--security-opt', 'no-new-privileges', '--cap-drop', 'ALL', '--cap-add', 'DAC_OVERRIDE', '--tmpfs', '/tmp:rw,nosuid,nodev,size=64m', '--workdir', '/workspace', '-e', 'PYTHONDONTWRITEBYTECODE=1', '-e', 'PYTHONPATH=src', '-v', '/Users/smyanthota/Desktop/personal/vulcan/.ccr-basetemp/oracle_isolation_evidence/holdout-q_56me2u/ws:/workspace:rw', 'vulcan-ccr-oracle:1', 'python', '-m', 'pytest', '-q', 'tests/']
+exit_code: 1
+verdict_passed: False
+hidden_tests_digest: 46c81d349315fb1d664c7b86e48f497f0b6397626829f4a1871f2537eee66c83
+--- stdout ---
+FFFFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+________________________________ test_increment ________________________________
+
+    def test_increment():
+>       assert increment(3) == 4
+E       assert 3 == 4
+E        +  where 3 = increment(3)
+
+tests/test_counter.py:5: AssertionError
+__________________________ test_increment_hidden[-3] ___________________________
+
+value = -3
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert -3 == (-3 + 1)
+E        +  where -3 = increment(-3)
+
+tests/test_hidden_holdout.py:7: AssertionError
+__________________________ test_increment_hidden[-1] ___________________________
+
+value = -1
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert -1 == (-1 + 1)
+E        +  where -1 = increment(-1)
+
+tests/test_hidden_holdout.py:7: AssertionError
+___________________________ test_increment_hidden[0] ___________________________
+
+value = 0
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert 0 == (0 + 1)
+E        +  where 0 = increment(0)
+
+tests/test_hidden_holdout.py:7: AssertionError
+___________________________ test_increment_hidden[1] ___________________________
+
+value = 1
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert 1 == (1 + 1)
+E        +  where 1 = increment(1)
+
+tests/test_hidden_holdout.py:7: AssertionError
+___________________________ test_increment_hidden[2] ___________________________
+
+value = 2
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert 2 == (2 + 1)
+E        +  where 2 = increment(2)
+
+tests/test_hidden_holdout.py:7: AssertionError
+___________________________ test_increment_hidden[5] ___________________________
+
+value = 5
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert 5 == (5 + 1)
+E        +  where 5 = increment(5)
+
+tests/test_hidden_holdout.py:7: AssertionError
+__________________________ test_increment_hidden[100] __________________________
+
+value = 100
+
+    @pytest.mark.parametrize("value", [-3, -1, 0, 1, 2, 5, 100])
+    def test_increment_hidden(value):
+>       assert increment(value) == value + 1
+E       assert 100 == (100 + 1)
+E        +  where 100 = increment(100)
+
+tests/test_hidden_holdout.py:7: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_counter.py::test_increment - assert 3 == 4
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[-3] - assert -3 ==...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[-1] - assert -1 ==...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[0] - assert 0 == (...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[1] - assert 1 == (...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[2] - assert 2 == (...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[5] - assert 5 == (...
+FAILED tests/test_hidden_holdout.py::test_increment_hidden[100] - assert 100 ...
+8 failed in 0.01s
+
+--- stderr ---
+
+

@@ -27,6 +27,7 @@ Context: src/vulcan_continuum/ccr/heal_campaign.py — CSR self-healing campaign
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -41,7 +42,7 @@ from vulcan_continuum.ccr.proof_bundle import (
     seal_attribution_bundle,
     seal_repair_bundle,
 )
-from vulcan_continuum.ccr.proposers import propose_revert
+from vulcan_continuum.ccr.proposers.protocol import RepairProposer, RevertProposer
 from vulcan_continuum.ccr.recorder import FIXTURES_ROOT
 from vulcan_continuum.ccr.repair_engine import attempt_repair
 from vulcan_continuum.ccr.tape import CcrError
@@ -75,6 +76,7 @@ class HealRow(BaseModel):
     gates: dict[str, bool]
     repair_bundle_dir: str | None
     source_verified: bool
+    proposer_id: str | None = None
 
 
 class HealSummary(BaseModel):
@@ -98,7 +100,13 @@ class HealSummary(BaseModel):
         return content_digest(self.model_dump(mode="json"))
 
 
-def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealSummary:
+def run_heal_campaign(
+    out_root: Path,
+    *,
+    n_drills: int,
+    base_seed: int,
+    proposers: Sequence[RepairProposer] | None = None,
+) -> HealSummary:
     """Run ``n_drills`` seeded self-healing drills and persist per-drill evidence.
 
     For each drill ``i``: seed = ``base_seed + i``; operator = round-robin over
@@ -108,6 +116,14 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
     attribution runs into ``drill_<i>/work/attribute`` and its verdict is sealed
     at ``drill_<i>/attribution_bundle``. The revert proposer then runs against
     the bundle, blame, and the F3 manifest allowlist.
+
+    ``proposers`` selects the repair-proposer chain tried per drill, in order:
+    the first proposer that returns a non-``None`` proposal wins; if every
+    proposer abstains the row records honest abstention. The default
+    ``(RevertProposer(),)`` preserves the original single-revert behavior
+    exactly — :class:`RevertProposer` delegates to :func:`propose_revert`
+    unchanged. Each proposer gets its own ``work/propose_<id>`` scratch dir so a
+    live proposer that abstains mid-flight cannot collide with the fallback.
 
     When the proposer abstains (returns ``None`` — attribution blamed nothing,
     or the blamed step mutated nothing revertible), the row records honest
@@ -132,6 +148,7 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
     root = Path(out_root)
     root.mkdir(parents=True, exist_ok=True)
 
+    chain = (RevertProposer(),) if proposers is None else tuple(proposers)
     manifest = json.loads(_F3_MANIFEST.read_text(encoding="utf-8"))
 
     rows: list[HealRow] = []
@@ -171,12 +188,19 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
         attribution_bundle_dir = drill_root / "attribution_bundle"
         seal_attribution_bundle(record, bundle_dir, attribution_bundle_dir)
 
-        proposal = propose_revert(
-            bundle_dir,
-            record,
-            drill_root / "work" / "propose",
-            manifest=manifest,
-        )
+        proposal = None
+        used_proposer_id: str | None = None
+        for proposer in chain:
+            candidate = proposer.propose(
+                bundle_dir,
+                record,
+                drill_root / "work" / f"propose_{proposer.proposer_id}",
+                manifest=manifest,
+            )
+            if candidate is not None:
+                proposal = candidate
+                used_proposer_id = proposer.proposer_id
+                break
 
         if proposal is None:
             rows.append(
@@ -192,6 +216,7 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
                     gates={},
                     repair_bundle_dir=None,
                     source_verified=source_verified,
+                    proposer_id=None,
                 )
             )
             continue
@@ -219,6 +244,7 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
                     gates=gates,
                     repair_bundle_dir=None,
                     source_verified=source_verified,
+                    proposer_id=used_proposer_id,
                 )
             )
             continue
@@ -277,6 +303,7 @@ def run_heal_campaign(out_root: Path, *, n_drills: int, base_seed: int) -> HealS
                 gates=gates,
                 repair_bundle_dir=f"{drill_name}/repair_bundle",
                 source_verified=source_verified,
+                proposer_id=used_proposer_id,
             )
         )
 

@@ -65,6 +65,12 @@ from vulcan_continuum.ccr.fork_engine import (
     run_counterfactual,
     run_oracle,
 )
+from vulcan_continuum.ccr.sandbox import (
+    SandboxResult,
+    SandboxSpec,
+    detect_runtime,
+    run_sandboxed,
+)
 from vulcan_continuum.ccr.attribution import (
     CausalAttributionRecord,
     attribute_by_drop,
@@ -154,6 +160,11 @@ __all__ = [
     "CounterfactualOutcome",
     "run_counterfactual",
     "run_oracle",
+    # sandbox
+    "SandboxResult",
+    "SandboxSpec",
+    "detect_runtime",
+    "run_sandboxed",
     # attribution
     "CausalAttributionRecord",
     "attribute_by_drop",

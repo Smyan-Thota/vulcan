@@ -1,0 +1,12 @@
+==== java -version ====
+openjdk version "26.0.2" 2026-07-21
+OpenJDK Runtime Environment Homebrew (build 26.0.2)
+OpenJDK 64-Bit Server VM Homebrew (build 26.0.2, mixed mode, sharing)
+
+==== tla2tools.jar ====
+path: formal/tools/tla2tools.jar
+sha256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+URL: https://github.com/tlaplus/tlaplus/releases/latest/download/tla2tools.jar
+
+==== TLC command ====
+/opt/homebrew/opt/openjdk/bin/java -cp formal/tools/tla2tools.jar tlc2.TLC -config formal/csr_repair.cfg formal/csr_repair.tla

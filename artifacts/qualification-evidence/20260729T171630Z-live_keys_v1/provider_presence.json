@@ -1,0 +1,10 @@
+{
+  "env_vars": {
+    "CSR_LLM_API_KEY": true,
+    "CSR_LLM_BASE_URL": true,
+    "CSR_LLM_MODEL": true,
+    "GLM_API_KEY": false,
+    "KIMI_API_KEY": false
+  },
+  "schema": "vulcan.provider_presence.v1"
+}

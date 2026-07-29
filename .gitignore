@@ -51,3 +51,4 @@ artifacts/test-results.xml
 artifacts/coverage/
 .coverage
 .pytest_cache/
+.worktrees

@@ -1,0 +1,6 @@
+# vulcan-ccr-oracle:1 -- the fixed oracle judging environment.
+# Its image digest is recorded into CCR evidence packages so a verdict's
+# isolation label ("container") is bound to an immutable judge.
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir pytest==9.1.1

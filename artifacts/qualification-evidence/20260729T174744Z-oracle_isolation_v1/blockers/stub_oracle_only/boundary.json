@@ -1,0 +1,58 @@
+{
+  "schema": "vulcan.oracle_isolation_boundary.v1",
+  "isolation": "container",
+  "runtime": "docker",
+  "runtime_version": "{\"Client\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.5.0\",\"ApiVersion\":\"1.53\",\"DefaultAPIVersion\":\"1.54\",\"GitCommit\":\"98f1464960\",\"GoVersion\":\"go1.26.3\",\"Os\":\"darwin\",\"Arch\":\"arm64\",\"BuildTime\":\"Thu May 14 14:33:29 2026\",\"Context\":\"colima\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.2.1\",\"ApiVersion\":\"1.53\",\"MinAPIVersion\":\"1.44\",\"Os\":\"linux\",\"Arch\":\"arm64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.2.1\",\"Details\":{\"ApiVersion\":\"1.53\",\"Arch\":\"arm64\",\"BuildTime\":\"Mon Feb  2 17:16:40 2026\",\"Experimental\":\"false\",\"GitCommit\":\"6bc6209\",\"GoVersion\":\"go1.25.6\",\"KernelVersion\":\"6.8.0-100-generic\",\"MinAPIVersion\":\"1.44\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.2.1\",\"Details\":{\"GitCommit\":\"dea7da592f5d1d2b7755e3a161be07f43fad8f75\"}},{\"Name\":\"runc\",\"Version\":\"1.3.4\",\"Details\":{\"GitCommit\":\"v1.3.4-0-gd6d73eb8\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"6bc6209\",\"GoVersion\":\"go1.25.6\",\"KernelVersion\":\"6.8.0-100-generic\",\"BuildTime\":\"2026-02-02T17:16:40.000000000+00:00\"}}",
+  "image": "vulcan-ccr-oracle:1",
+  "image_id": "sha256:de723f29462736c8168a42fb4a554cd15042436a18db4adcca11de3982af601a",
+  "network": "none",
+  "hardened_argv": [
+    "docker",
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--read-only",
+    "--security-opt",
+    "no-new-privileges",
+    "--cap-drop",
+    "ALL",
+    "--cap-add",
+    "DAC_OVERRIDE",
+    "--tmpfs",
+    "/tmp:rw,nosuid,nodev,size=64m",
+    "--workdir",
+    "/workspace",
+    "-e",
+    "PYTHONDONTWRITEBYTECODE=1",
+    "-e",
+    "PYTHONPATH=src",
+    "-v",
+    "/Users/smyanthota/Desktop/personal/vulcan/.ccr-basetemp/oracle_isolation_evidence/ws:/workspace:rw",
+    "-v",
+    "/Users/smyanthota/Desktop/personal/vulcan/fixtures/f3_test_failure:/fixture:ro",
+    "vulcan-ccr-oracle:1",
+    "python",
+    "/fixture/oracle.py",
+    "/workspace"
+  ],
+  "mount_table": [
+    {
+      "source": "/Users/smyanthota/Desktop/personal/vulcan/.ccr-basetemp/oracle_isolation_evidence/ws",
+      "destination": "/workspace",
+      "mode": "rw"
+    },
+    {
+      "source": "/Users/smyanthota/Desktop/personal/vulcan/fixtures/f3_test_failure",
+      "destination": "/fixture",
+      "mode": "ro"
+    }
+  ],
+  "hardening_tokens": [
+    "read_only_rootfs",
+    "no_new_privileges",
+    "cap_drop_all",
+    "cap_add_dac_override",
+    "tmpfs_tmp_bounded"
+  ]
+}

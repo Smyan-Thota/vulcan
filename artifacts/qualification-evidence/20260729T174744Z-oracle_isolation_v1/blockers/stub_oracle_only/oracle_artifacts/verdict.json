@@ -1,0 +1,20 @@
+{
+  "schema": "vulcan.oracle_isolation_verdict.v1",
+  "fixture_id": "f3_test_failure_v1",
+  "timestamp": "2026-07-29T17:47:44Z",
+  "oracles": [
+    {
+      "kind": "oracle",
+      "passed": false,
+      "isolation": "container",
+      "exit_code": 1
+    },
+    {
+      "kind": "holdout",
+      "passed": false,
+      "isolation": "container",
+      "exit_code": 1,
+      "hidden_tests_digest": "46c81d349315fb1d664c7b86e48f497f0b6397626829f4a1871f2537eee66c83"
+    }
+  ]
+}

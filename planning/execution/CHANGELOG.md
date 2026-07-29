@@ -1,5 +1,91 @@
 # CHANGELOG
 
+## 2026-07-29 — Qualification Endgame tooling landed (P11..P18)
+
+Plan file: `~/.cursor/plans/qualification_endgame_7d41a2c9.plan.md` (16 packets,
+P11.1..P18.3). Two-sided per blocker: real evidence producers + digest-verified
+packages, and real fail-closed clear policies (v1) that are NOT activated. The
+wave-0 refuse-always stubs stay bound. Decision record:
+`docs/adr/0003-qualification-endgame-tooling.md`. No blocker is cleared; no
+requirement is marked `qualified` by this landing.
+
+- **Phase 11 (oracle isolation)** — Added `src/vulcan_continuum/ccr/sandbox.py`
+  (`SandboxSpec`, `SandboxResult`, `detect_runtime`, `run_sandboxed` — hardened
+  container chokepoint: `--read-only` rootfs, `no-new-privileges`, `cap-drop ALL`
+  + `DAC_OVERRIDE`, bounded `/tmp` tmpfs, `--network none`, fail-closed). Added
+  `docker/Dockerfile.ccr-oracle` + `scripts/build_oracle_image.sh` (pinned image
+  `vulcan-ccr-oracle:1`). EDITed `src/vulcan_continuum/ccr/fork_engine.py`
+  (`run_oracle_detailed`, `OracleRun`, `CCR_ORACLE_ISOLATION` container mode) and
+  `src/vulcan_continuum/ccr/holdout.py` (`HoldoutVerdict.isolation`, container
+  mode). Added `scripts/run_sandboxed_oracle_evidence.py`. Added tests
+  `tests/continuum/ccr/test_sandbox.py`, `test_sandboxed_oracles.py`,
+  `test_isolation_probes.py` (3 live escape probes + guard),
+  `test_oracle_isolation_evidence.py`.
+- **Phase 12 (formal)** — Added `formal/csr_repair.tla` + `formal/csr_repair.cfg`
+  (189 states, TLC clean, 4 invariants) and `tests/continuum/ccr/test_formal_csr_conformance.py`
+  (pins the model to `repair_engine` semantics). Added
+  `scripts/run_csr_formal_evidence.py` and `tests/continuum/ccr/test_csr_formal_evidence.py`.
+  KNOWN GAP: the wave-0 `verify_formal_model_evidence_package` only accepts the
+  wave-0 probe shape; the v1 formal policy verifies real-TLC packages directly.
+- **Phase 13 (live keys)** — EDITed `src/vulcan_continuum/ccr/heal_campaign.py`
+  (`run_heal_campaign` `proposers=` param, `HealRow.proposer_id`; defaults
+  unchanged). Added `src/vulcan_continuum/ccr/live_campaign.py`
+  (`run_live_heal_campaign`, `write_live_keys_evidence` — host-only base url,
+  key-leak-free) and `scripts/run_live_heal_campaign.py` (exit 3 no-key). Added
+  `.github/workflows/ci.yml` + `.github/workflows/nightly-live.yml` (SHA-pinned
+  actions, exit-3 guard, artifact upload). Added tests
+  `tests/continuum/ccr/test_live_campaign.py` and
+  `tests/continuum/test_ci_workflows.py`. Verified live once with GLM 5.2 via
+  OpenCode Zen.
+- **Phase 14 (reviewer gate tooling)** — Added `scripts/validate_reviewer_submission.py`
+  (fail-closed intake, receipt JSON) and `scripts/package_reviewer_evidence.py`
+  (two-reviewer package; agreement failure recorded honestly with exit 1;
+  `blocker_id = "human_reviewer_labels"`, mapped to Gate W0 /
+  `EXP-W0-CLAIM-TAXONOMY-001` / `EVL-W0-AGREEMENT`). Added tests
+  `tests/continuum/test_reviewer_intake.py` and `tests/continuum/test_reviewer_evidence.py`.
+- **Phase 15 (reproduction)** — Added `scripts/make_repro_kit.py` +
+  `scripts/repro_kit_verify.py` (vendored single-file verifier: stdlib +
+  `cryptography` only, no `vulcan_continuum` imports, mirrors
+  `DisconnectedVerifier` + the evidence-log chain, receipt with
+  `host_fingerprint`) + `scripts/package_reproduction_evidence.py` (`same_host`
+  labeled honestly, `independent_host_attested` only for foreign hosts). Added
+  tests `tests/continuum/ccr/test_repro_kit.py` and
+  `tests/continuum/ccr/test_reproduction_evidence.py`.
+- **Phase 16 (chaos acceptance)** — Added `scripts/make_chaos_dossier.py`
+  (campaigns + methodology + `DOSSIER_MANIFEST` walk) and
+  `scripts/package_chaos_acceptance.py` (Ed25519-signed operator acceptance
+  intake, fail-closed). Added tests `tests/continuum/ccr/test_chaos_dossier.py`.
+- **Phase 17 (completeness)** — Added
+  `src/vulcan_continuum/qualification/completeness_gate.py`
+  (`scan_evidence_packages`, `completeness_verdict`, `PackageReport`,
+  `ScanResult`, `CompletenessVerdict` — `qualified` is `Literal[False]` always)
+  and `scripts/readiness_report.py`. Added tests
+  `tests/continuum/test_completeness_gate.py`.
+- **Phase 18 (clear policies)** — Added
+  `src/vulcan_continuum/qualification/clear_policies_v1.py` (six REAL
+  evidence-verifying clear policies, `ACTIVATED = False`; `CLEAR_GATE_INVENTORY`
+  still binds the wave-0 stubs; chaos policy re-verifies the operator signature
+  in-policy; reproduction policy refuses same-host-only evidence; formal policy
+  checks real-TLC shape). Added tests
+  `tests/continuum/test_clear_policies_v1.py`.
+- **Docs (P18.3)** — Added `docs/adr/0003-qualification-endgame-tooling.md` and
+  extended `CONTEXT.md` (repo root) with the Qualification Endgame glossary,
+  module/script map, and anchors. Appended a dated section to
+  `planning/execution/STATUS.md` with the per-phase summary, the
+  `readiness_report.py` result (all six `evidence_recorded`, `complete=true`,
+  and what that does NOT mean), and the HG-1..HG-6 instructions verbatim from
+  the plan file.
+- Qualification impact: the readiness scoreboard is `complete=true` (all six
+  classic blockers `evidence_recorded`), but `qualified` is always `False` and
+  the v1 clear policies are inert. No requirement is marked `qualified`; no
+  blocker is cleared. Three blockers (`no_chaos_drills`,
+  `no_independent_reproduction`, `evidence_completeness_ungated`) rest on
+  wave-0-era packages pending stronger human-sourced packages.
+- Test count: full suite green at **1299** tests (exit 0, 0 failures). Baseline
+  at plan start was 1150, so the endgame delta is **+149** tests
+  (`uv run pytest --collect-only -q` per-file sum, confirmed by a full
+  `uv run pytest -q` run).
+
 ## 2026-07-28 — Certified Self-Repair (CSR) landed
 
 - Added the CSR module set under `src/vulcan_continuum/ccr/`:

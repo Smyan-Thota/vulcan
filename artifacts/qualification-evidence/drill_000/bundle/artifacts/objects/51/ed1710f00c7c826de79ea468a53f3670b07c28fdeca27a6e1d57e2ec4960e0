@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________________________ test_increment ________________________________
+
+    def test_increment():
+>       assert increment(3) == 4
+E       assert 3 == 4
+E        +  where 3 = increment(3)
+
+tests/test_counter.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_counter.py::test_increment - assert 3 == 4
+1 failed in X.XXs

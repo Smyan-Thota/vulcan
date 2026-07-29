@@ -1,0 +1,25 @@
+{
+  "blocker_id": "live_provider_keys_absent",
+  "clear_api_evidence": {
+    "live_smoke_digest": "03af5d915560672535468195d78bf40239a7f24f2cbba123ff54d6f4eefbb078",
+    "provider_presence_digest": "9e51c4f63bb0bd9f85657a048fd7b3615b7d1e1f6af462df38087a0ebef0cd44",
+    "secret_broker_attested": false
+  },
+  "created_at": "2026-07-29T17:16:30Z",
+  "files": [
+    {
+      "path": "live_smoke.json",
+      "sha256": "03af5d915560672535468195d78bf40239a7f24f2cbba123ff54d6f4eefbb078"
+    },
+    {
+      "path": "provider_presence.json",
+      "sha256": "9e51c4f63bb0bd9f85657a048fd7b3615b7d1e1f6af462df38087a0ebef0cd44"
+    },
+    {
+      "path": "README.md",
+      "sha256": "fdbd383c0a540636781a269da2130b4649a4571141b0fd44b15e4835b92e9c2f"
+    }
+  ],
+  "qualified_claim": false,
+  "schema": "vulcan.qualification_evidence.v1"
+}

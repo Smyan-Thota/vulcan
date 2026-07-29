@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,6 +25,7 @@ from vulcan_continuum.ccr.interventions import Intervention, plan_steps
 from vulcan_continuum.ccr.proof_bundle import load_tape_from_bundle
 from vulcan_continuum.ccr.recorder import run_step
 from vulcan_continuum.ccr.replayer import replay_tape
+from vulcan_continuum.ccr.sandbox import SandboxSpec, run_sandboxed
 from vulcan_continuum.ccr.snapshot import restore_workspace
 from vulcan_continuum.ccr.tape import CcrError
 from vulcan_continuum.replay.fork import (
@@ -34,6 +36,7 @@ from vulcan_continuum.replay.fork import (
 
 _ORACLE_TIMEOUT_SEC = 120
 _PATCH_MARKER = "patch"
+_ISOLATION_ENV = "CCR_ORACLE_ISOLATION"
 
 
 class CounterfactualOutcome(BaseModel):
@@ -48,14 +51,77 @@ class CounterfactualOutcome(BaseModel):
     fork_payload: dict
 
 
-def run_oracle(fixture_root: Path, workspace: Path) -> bool:
-    """Run a fixture oracle over *workspace* and return its verdict.
+class OracleRun(BaseModel):
+    """Result of one oracle execution, including the isolation mode actually used.
 
-    The oracle is invoked as ``<python> oracle.py <workspace>`` and prints a
-    single JSON object ``{"oracle_passed": bool}`` to stdout. A nonzero exit
-    with unparseable stdout is a fail-closed :class:`CcrError`; a parseable
-    verdict is returned as a plain ``bool``.
+    The ``isolation`` label records how the oracle ran so evidence can never
+    claim isolation it did not have.
     """
+
+    model_config = ConfigDict(frozen=True)
+
+    passed: bool
+    isolation: Literal["process", "container"]
+
+
+def _isolation_mode() -> Literal["process", "container"]:
+    """Read CCR_ORACLE_ISOLATION at call time and fail closed on unknown values.
+
+    Read on every call (not at import time) so tests can flip it with
+    ``monkeypatch.setenv``. Allowed values are ``"process"`` and ``"container"``;
+    anything else raises :class:`CcrError`.
+    """
+    value = os.environ.get(_ISOLATION_ENV, "process")
+    if value not in ("process", "container"):
+        raise CcrError(
+            f"oracle: unsupported isolation mode {value!r} "
+            f"(CCR_ORACLE_ISOLATION must be 'process' or 'container')"
+        )
+    return value  # type: ignore[return-value]
+
+
+def _parse_oracle_stdout(stdout: str, exit_code: int) -> bool:
+    """Parse the oracle's single ``{"oracle_passed": bool}`` JSON verdict.
+
+    Fail closed with :class:`CcrError` on unparseable stdout or a missing
+    ``oracle_passed`` key, regardless of exit code.
+    """
+    try:
+        payload = json.loads(stdout)
+    except json.JSONDecodeError as exc:
+        raise CcrError(
+            f"oracle returned unparseable stdout (exit={exit_code}): {stdout!r}"
+        ) from exc
+
+    if not isinstance(payload, dict) or "oracle_passed" not in payload:
+        raise CcrError(f"oracle stdout missing 'oracle_passed' key: {stdout!r}")
+    return bool(payload["oracle_passed"])
+
+
+def run_oracle_detailed(fixture_root: Path, workspace: Path) -> OracleRun:
+    """Run a fixture oracle over *workspace* and return the verdict + isolation.
+
+    Process mode is byte-for-byte identical to the historical ``run_oracle``:
+    ``<python> oracle.py <workspace>`` via plain subprocess. Container mode
+    routes the same command through :func:`run_sandboxed` with the fixture
+    mounted read-only at ``/fixture`` and the workspace read-write at
+    ``/workspace``. If no container runtime is available, ``run_sandboxed``
+    raises :class:`CcrError` and it propagates -- never a silent process fallback.
+    """
+    mode = _isolation_mode()
+
+    if mode == "container":
+        spec = SandboxSpec(
+            workspace=workspace,
+            readonly_mounts=((str(fixture_root), "/fixture"),),
+            command=("python", "/fixture/oracle.py", "/workspace"),
+            timeout_s=_ORACLE_TIMEOUT_SEC,
+            env=(("PYTHONPATH", "src"),),
+        )
+        result = run_sandboxed(spec)
+        passed = _parse_oracle_stdout(result.stdout, result.exit_code)
+        return OracleRun(passed=passed, isolation="container")
+
     completed = subprocess.run(
         [sys.executable, str(fixture_root / "oracle.py"), str(workspace)],
         capture_output=True,
@@ -64,20 +130,18 @@ def run_oracle(fixture_root: Path, workspace: Path) -> bool:
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         check=False,
     )
+    passed = _parse_oracle_stdout(completed.stdout, completed.returncode)
+    return OracleRun(passed=passed, isolation="process")
 
-    try:
-        payload = json.loads(completed.stdout)
-    except json.JSONDecodeError as exc:
-        raise CcrError(
-            f"oracle returned unparseable stdout (exit={completed.returncode}): "
-            f"{completed.stdout!r}"
-        ) from exc
 
-    if not isinstance(payload, dict) or "oracle_passed" not in payload:
-        raise CcrError(
-            f"oracle stdout missing 'oracle_passed' key: {completed.stdout!r}"
-        )
-    return bool(payload["oracle_passed"])
+def run_oracle(fixture_root: Path, workspace: Path) -> bool:
+    """Run a fixture oracle over *workspace* and return its verdict.
+
+    Thin wrapper over :func:`run_oracle_detailed` preserving the historical
+    ``bool`` return type. Process mode behavior is byte-for-byte identical to
+    the pre-P11.2 implementation.
+    """
+    return run_oracle_detailed(fixture_root, workspace).passed
 
 
 def run_counterfactual(

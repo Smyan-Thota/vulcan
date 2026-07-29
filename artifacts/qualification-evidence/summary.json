@@ -1,0 +1,50 @@
+{
+  "rows": [
+    {
+      "drill": 0,
+      "seed": 91000,
+      "operator": "sabotage_step",
+      "target_step": 1,
+      "blamed_step": 1,
+      "proposed": true,
+      "accepted": true,
+      "kept_hunks": 1,
+      "gates": {
+        "footprint": true,
+        "counterfactual": true,
+        "visible_oracle": true,
+        "holdout_oracle": true
+      },
+      "repair_bundle_dir": "drill_000/repair_bundle",
+      "source_verified": true,
+      "proposer_id": "live_llm_v1"
+    },
+    {
+      "drill": 1,
+      "seed": 91001,
+      "operator": "garbage_command",
+      "target_step": 2,
+      "blamed_step": null,
+      "proposed": false,
+      "accepted": false,
+      "kept_hunks": null,
+      "gates": {},
+      "repair_bundle_dir": null,
+      "source_verified": true,
+      "proposer_id": null
+    }
+  ],
+  "sabotage_drills": 1,
+  "sabotage_healed": 1,
+  "eprocess": {
+    "n": 1,
+    "successes": 1,
+    "p0": 0.5,
+    "p1": 0.9,
+    "delta": 0.05,
+    "final_e": 1.8,
+    "max_e": 1.8,
+    "certified": false,
+    "crossing_n": null
+  }
+}

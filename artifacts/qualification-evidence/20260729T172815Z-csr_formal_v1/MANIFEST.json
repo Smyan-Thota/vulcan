@@ -1,0 +1,53 @@
+{
+  "schema": "vulcan.qualification_evidence.v1",
+  "created_at": "2026-07-29T17:28:15Z",
+  "repo_commit": "d26cf9e",
+  "qualified_claim": false,
+  "note": "Evidence package only. Does not clear readiness blockers by itself.",
+  "blocker_id": "formal_model_not_model_checked",
+  "requirement_ids": [
+    "FOR-001",
+    "FOR-002",
+    "FOR-006"
+  ],
+  "clear_api_evidence": {
+    "tool_log_digest": "b785219960156a129fa5e3a3cd3943946aea600b8070c865dbf90ecc95bfbf72",
+    "model_checker_attested": true,
+    "counterexample_bundle_digest": ""
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "71c4147f5d187cb962e416a4193c0b16d4920633d77f8f026a591f31bda1fe0c",
+      "role": "package_readme"
+    },
+    {
+      "path": "tool_version.txt",
+      "sha256": "fc704539cd794434747068af85343e96c9fbc88c05dbd896c66c27177831fcbb",
+      "role": "tool_version_record"
+    },
+    {
+      "path": "model_check.log",
+      "sha256": "b785219960156a129fa5e3a3cd3943946aea600b8070c865dbf90ecc95bfbf72",
+      "role": "model_checker_tool_log"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/csr_repair.tla",
+      "sha256": "d36a99b4dda1a049e038b631e04c0583aa333c4139796a86301a481431adb161",
+      "role": "model_checked_spec"
+    },
+    {
+      "path": "blockers/formal_model_not_model_checked/csr_repair.cfg",
+      "sha256": "8570f467fa8b510a9fd77f00503a952dbb6a6e8bd42a165a61f83b5795fd96af",
+      "role": "model_checker_config"
+    }
+  ],
+  "blocker_status": {
+    "live_provider_keys_absent": "not_started",
+    "stub_oracle_only": "evidence_recorded",
+    "no_chaos_drills": "not_started",
+    "formal_model_not_model_checked": "evidence_recorded",
+    "no_independent_reproduction": "not_started",
+    "evidence_completeness_ungated": "not_started"
+  }
+}
