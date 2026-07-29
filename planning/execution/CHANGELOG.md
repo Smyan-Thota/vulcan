@@ -1,5 +1,54 @@
 # CHANGELOG
 
+## 2026-07-28 — Certified Self-Repair (CSR) landed
+
+- Added the CSR module set under `src/vulcan_continuum/ccr/`:
+  `repair_types.py` (proposal + fail-closed lease), `state.py` (replay prefix,
+  blame footprint, workspace diff), `holdout.py` (hidden holdout oracle),
+  `repair_engine.py` (four-gate `attempt_repair`), `minimize.py` (ddmin
+  minimizer), `eprocess.py` (e-process certification gate),
+  `heal_campaign.py` (drill→attribute→propose→gates→minimize→seal loop),
+  and the proposer package `proposers/` (`protocol.py`, `revert.py`,
+  `recorded_llm.py`).
+- Extended `src/vulcan_continuum/ccr/proof_bundle.py` with `seal_repair_bundle`
+  and the `CCR_REPAIR_EVENT` envelope, extending the run→attribution→repair
+  provenance chain.
+- Extended `src/vulcan_continuum/ccr/report.py` with `render_full_report`,
+  which adds the Self-healing section (render_report unchanged).
+- Added CSR scripts under `scripts/`: `run_ccr_heal_campaign.py`, and
+  `run_ccr_demo.sh` now ends with a heal stage.
+- Added CSR tests under `tests/continuum/ccr/` covering repair types, state
+  reconstruction, holdout oracle, repair engine, repair bundle, minimize,
+  revert proposer, recorded-LLM proposer, e-process, heal campaign, heal
+  report, and `test_repair_gaming.py` (10 adversarial cases: test-tamper,
+  oracle-tamper, traversal, overfit, shotgun, stale binding, unblamed,
+  in-run test-tamper, foreign attribution, foreign abstaining — all
+  rejected). Full suite green at **1150** tests (exit 0, 0 failures); CCR
+  baseline was 1043, so the CSR delta is **+107** tests
+  (`uv run pytest --collect-only -q` per-file sum, confirmed by a full
+  `uv run pytest -q` run).
+- P8.4 (live LLM proposer) landed: added `src/vulcan_continuum/ccr/proposers/live_llm.py`
+  (`LiveLlmProposer`, `proposer_id = "live_llm_v1"`) — one OpenAI-compatible chat
+  call per repair, no retries; env contract `CSR_LLM_API_KEY`/`GLM_API_KEY`/`KIMI_API_KEY`,
+  `CSR_LLM_BASE_URL`, `CSR_LLM_MODEL`; abstains on missing key, unreachable endpoint,
+  or unparseable response; key never logged or stored. Added
+  `tests/continuum/ccr/test_live_llm_proposer.py` (8 tests; the one live test skips
+  unless a key env var is set). Added shared parser extraction `parse_repair_completion`
+  in `proposers/recorded_llm.py` (add-only). Added `httpx>=0.27.0` to `pyproject.toml`
+  dependencies (uv.lock synced). Verified: one live call through OpenCode Zen
+  (`glm-5.2`) produced a repair accepted by all four gates.
+- Added `docs/adr/0002-certified-self-repair.md` (decision record) and
+  extended `CONTEXT.md` (repo root) with the CSR glossary and module/script map.
+- Appended a dated CSR section to `planning/execution/STATUS.md` stating the
+  precise certified claim (certified self-healing of state-corrupting faults
+  on the F3 drill distribution, 6/6, e-process crossing at trial 6) and that
+  the six readiness blockers remain open; flagged
+  `src/repair_harness/repair/recipes.py` as deprecated-by-replacement (not
+  deleted; deletion awaits explicit user approval).
+- Qualification impact: CSR is `implemented_unqualified` capability; no
+  requirement is marked `qualified` by this landing, and CSR clears none of
+  the six readiness blockers.
+
 ## 2026-07-27 — Certified Causal Replay (CCR) landed
 
 - Added the full CCR module set under `src/vulcan_continuum/ccr/`:

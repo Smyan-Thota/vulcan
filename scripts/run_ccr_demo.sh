@@ -8,7 +8,9 @@
 #   4. run a 20-drill chaos campaign,
 #   5. certify sabotage-attribution accuracy with the sequential gate,
 #   6. render a self-contained HTML report,
-#   7. print the report path.
+#   7. heal the healable drills, certify the healing rate, and re-render the
+#      full report with a self-healing section (P10.1),
+#   8. print the report path.
 #
 # Runs from the repo root. Stdout is human-readable progress; the final line is
 # exactly: "CCR demo complete: <report path>".
@@ -107,5 +109,38 @@ if [[ ! -s "${REPORT}" ]]; then
   echo "[ccr-demo] FAIL: report not written: ${REPORT}" >&2
   exit 1
 fi
+
+echo "[ccr-demo] heal: running self-healing campaign (18 drills, seed 300)"
+HEAL="${DEMO_ROOT}/heal"
+uv run python scripts/run_ccr_heal_campaign.py --out "${HEAL}" --n 18 --seed 300 > /dev/null
+
+HEAL_LINE=$(uv run python -c '
+import json, sys
+from pathlib import Path
+d = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+print("heal: {}/{} sabotage healed, certified={}".format(
+    d["sabotage_healed"], d["sabotage_drills"],
+    str(d["eprocess"]["certified"]).lower()))
+' "${HEAL}/summary.json")
+echo "[ccr-demo] ${HEAL_LINE}"
+
+echo "[ccr-demo] heal: rendering full report with self-healing section"
+uv run python - <<'PY'
+from pathlib import Path
+from vulcan_continuum.ccr.campaign import CampaignSummary
+from vulcan_continuum.ccr.heal_campaign import HealSummary
+from vulcan_continuum.ccr.report import render_full_report
+from vulcan_continuum.ccr.stats import SequentialVerdict
+summary = CampaignSummary.model_validate_json(
+    Path("artifacts/ccr/demo/campaign/summary.json").read_text(encoding="utf-8")
+)
+verdict = SequentialVerdict.model_validate_json(
+    Path("artifacts/ccr/demo/verdict.json").read_text(encoding="utf-8")
+)
+heal = HealSummary.model_validate_json(
+    Path("artifacts/ccr/demo/heal/summary.json").read_text(encoding="utf-8")
+)
+render_full_report(summary, verdict, heal, Path("artifacts/ccr/reports/ccr_demo.html"))
+PY
 
 echo "CCR demo complete: artifacts/ccr/reports/ccr_demo.html"

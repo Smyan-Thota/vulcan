@@ -70,3 +70,62 @@ CCR's own honest limits: exact replay proves harness/environment determinism,
 not model determinism (model responses are replayed from recordings, labeled);
 process-level isolation is not OS-level isolation. These limits do not retire
 any blocker above.
+
+## 2026-07-28 — CSR landed
+
+Certified Self-Repair (CSR) is implemented and verified on top of CCR. A repair
+is treated as an intervention on a tape, so it inherits CCR's replay
+determinism and sealed provenance. CSR adds a fail-closed repair-proposal lease,
+four gates in fixed order (footprint, counterfactual, visible oracle, holdout
+oracle), a ddmin minimizer re-validated through the gates, a sealed repair
+bundle in the run→attribution→repair provenance chain, and an e-process
+certification gate over healed drills. The deterministic zero-LLM revert
+proposer makes the certification sentence reproducible offline. Decision
+record: `docs/adr/0002-certified-self-repair.md`. Vocabulary and module map:
+`CONTEXT.md` (repo root). Demo: `bash scripts/run_ccr_demo.sh` (now ends with a
+heal stage).
+
+P8.4 follow-on: a live OpenAI-compatible GLM/Kimi proposer
+(`src/vulcan_continuum/ccr/proposers/live_llm.py`, `proposer_id = "live_llm_v1"`)
+is implemented behind the same proposer protocol with the env-var contract
+(`CSR_LLM_API_KEY`/`GLM_API_KEY`/`KIMI_API_KEY`, `CSR_LLM_BASE_URL`,
+`CSR_LLM_MODEL`); its live test is key-gated and skips without a key, and a live
+call was verified accepted by all four gates on 2026-07-28.
+
+The precise certified claim: **certified self-healing of state-corrupting
+faults on the F3 drill distribution, 6/6, e-process crossing at trial 6**
+(`final_e = 34.0122`, p0=0.5, p1=0.9, delta=0.05); every accepted repair
+minimized to 1 hunk. A separate n=6 test campaign honestly does not certify at
+n=2 (`e = 3.24 < 20`).
+
+What CSR does **not** clear — the six readiness blockers stand unchanged and
+CSR clears none of them:
+
+- **B-003 / live providers** — a live GLM/Kimi proposer is implemented and was
+  verified once live (2026-07-28), but live provider keys are absent from the
+  repo and CI, so live runs are not part of the offline-certified campaign; the
+  certified campaign runs the deterministic revert proposer, and the recorded
+  adapter plays back recordings.
+- **OS-enforced oracle isolation** — the holdout oracle is procedural isolation
+  within the harness boundary, not an OS-level sandbox (microVM/container).
+- **Production chaos acceptance** — heal drills run locally; no independently
+  operated chaos program has accepted them.
+- **Real TLC run** — CSR adds no formal-model execution.
+- **Independent-lab reproduction** — heal evidence is local fixture work, not
+  an independently governed external lab.
+- **Human reviewer labels** — CSR adds no reviewer execution.
+
+CSR's own honest limits: the revert proposer heals state-corruption faults
+only (novel-bug synthesis is available through the live proposer when env keys
+are set, but the offline certification covers revert healing of state-corruption
+faults only);
+holdout tests are handcrafted per fixture and the protection is procedural
+within the harness boundary, not cryptographic; certification covers the drilled
+fault distribution, not self-healing in general. These limits retire no
+blocker above.
+
+### Deprecated-by-replacement (not deleted)
+
+- `src/repair_harness/repair/recipes.py` — the legacy hand-written repair recipe
+  ladder is superseded by CSR's gated repair pipeline. It is **not** deleted;
+  deletion awaits explicit user approval. Listed here as a deletion candidate.

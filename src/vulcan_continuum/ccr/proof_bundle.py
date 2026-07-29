@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from vulcan_continuum.ccr.tape import CcrError, WorldTape
 from vulcan_continuum.evidence.artifact_store import ContinuumArtifactStore
@@ -26,17 +26,24 @@ from vulcan_continuum.evidence.envelope import EventEnvelope
 from vulcan_continuum.evidence.log import EvidenceLog
 from vulcan_continuum.evidence.signing import LocalTestSigningKey, SignatureTrustStore
 
+if TYPE_CHECKING:
+    from vulcan_continuum.ccr.repair_engine import RepairOutcome
+
 CCR_STEP_EVENT = "ccr.tape.step"
 CCR_SEALED_EVENT = "ccr.tape.sealed"
 CCR_ATTRIBUTION_EVENT = "ccr.attribution.sealed"
+CCR_REPAIR_EVENT = "ccr.repair.sealed"
 
 _TAPE_ARTIFACT_PATH = "ccr/world_tape.json"
 _TAPE_MEDIA_TYPE = "application/json"
 _ATTRIBUTION_ARTIFACT_PATH = "ccr/attribution.json"
 _ATTRIBUTION_MEDIA_TYPE = "application/json"
+_REPAIR_ARTIFACT_PATH = "ccr/repair_outcome.json"
+_REPAIR_MEDIA_TYPE = "application/json"
 _BASE_WALL_TIME = datetime(2026, 7, 21, 8, 0, 0, tzinfo=timezone.utc)
 _ACTOR = "ccr.recorder"
 _ATTRIBUTION_ACTOR = "ccr.attribution"
+_REPAIR_ACTOR = "ccr.repair"
 
 
 def _envelope_for(
@@ -251,6 +258,89 @@ def seal_attribution_bundle(
     manifest = BundleManifest.from_evidence_log(
         log,
         trial_id="ccr-attribution",
+        run_id=run_id,
+        created_at=_BASE_WALL_TIME,
+        artifact_digests=[ref.digest],
+    ).seal()
+    if key is not None:
+        manifest = manifest.sign(key)
+    manifest.save(root)
+    return manifest
+
+
+def seal_repair_bundle(
+    outcome: RepairOutcome,
+    source_bundle_dir: Path,
+    attribution_bundle_dir: Path,
+    out_dir: Path,
+    *,
+    key: LocalTestSigningKey | None = None,
+) -> BundleManifest:
+    """Seal a CSR repair outcome into its own verifiable evidence bundle.
+
+    Mirrors :func:`seal_attribution_bundle`: the outcome JSON is stored as a
+    content-addressed artifact, one ``CCR_REPAIR_EVENT`` envelope is appended to
+    a fresh evidence log, and the bundle is bound through a sealed (and
+    optionally signed) manifest. The envelope payload cryptographically chains
+    the repair decision to BOTH of its inputs by carrying the run bundle's
+    ``manifest_digest`` and the attribution bundle's ``manifest_digest`` plus
+    the outcome digest. A disconnected verifier can then validate the repair
+    provenance with no access to the original run.
+
+    Raises ``CcrError`` if either parent manifest was never sealed (its
+    ``manifest_digest`` is ``None``); a missing parent ``manifest.json``
+    surfaces the underlying ``BundleVerificationError`` from
+    ``BundleManifest.load``.
+    """
+    source = BundleManifest.load(source_bundle_dir)
+    if source.manifest_digest is None:
+        raise CcrError(
+            "source bundle manifest is not sealed (manifest_digest is None): "
+            f"{source_bundle_dir}"
+        )
+    attribution = BundleManifest.load(attribution_bundle_dir)
+    if attribution.manifest_digest is None:
+        raise CcrError(
+            "attribution bundle manifest is not sealed (manifest_digest is None): "
+            f"{attribution_bundle_dir}"
+        )
+
+    root = Path(out_dir)
+    store = ContinuumArtifactStore(root / "artifacts")
+    ref = store.put_text(
+        outcome.model_dump_json(),
+        path=_REPAIR_ARTIFACT_PATH,
+        media_type=_REPAIR_MEDIA_TYPE,
+    )
+
+    outcome_digest = outcome.outcome_digest()
+    payload: dict[str, Any] = {
+        "outcome": outcome.model_dump(mode="json"),
+        "outcome_digest": outcome_digest,
+        "outcome_artifact_digest": ref.digest,
+        "source_manifest_digest": source.manifest_digest,
+        "attribution_manifest_digest": attribution.manifest_digest,
+    }
+
+    run_id = f"ccr-repair-{outcome_digest[:12]}"
+    trace_id = hashlib.sha256(f"ccr-repair:{outcome_digest}".encode()).hexdigest()[:32]
+    envelope = EventEnvelope.create(
+        trial_id="ccr-repair",
+        run_id=run_id,
+        trace_id=trace_id,
+        actor=_REPAIR_ACTOR,
+        event_type=CCR_REPAIR_EVENT,
+        wall_time=_BASE_WALL_TIME,
+        monotonic_seq=0,
+        payload=payload,
+    )
+
+    log = EvidenceLog(root / "evidence.jsonl")
+    log.append(envelope)
+
+    manifest = BundleManifest.from_evidence_log(
+        log,
+        trial_id="ccr-repair",
         run_id=run_id,
         created_at=_BASE_WALL_TIME,
         artifact_digests=[ref.digest],
