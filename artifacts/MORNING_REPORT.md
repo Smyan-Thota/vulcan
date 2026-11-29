@@ -13,7 +13,7 @@ Highest-priority next action: When credentials are available, run bounded live s
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-cd /home/scott/long-run/self-repair-harness
+cd vulcan   # repo root
 uv sync --extra dev
 bash scripts/clean-verify.sh
 bash scripts/morning-demo.sh

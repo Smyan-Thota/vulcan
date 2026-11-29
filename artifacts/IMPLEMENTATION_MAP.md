@@ -61,7 +61,7 @@ Updated continuously by the supervising minder.
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-cd /home/scott/long-run/self-repair-harness
+cd vulcan   # repo root
 uv sync
 uv run pytest -q --junitxml=artifacts/test-results.xml
 bash scripts/morning-demo.sh
